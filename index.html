@@ -1,0 +1,1800 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>AIチャット用 献立ジェネレーター</title>
+<meta name="claude:search" content="AIチャットのロールプレイで使う、朝・昼・夜の献立と栄養評価（カロリー、PFCバランス、総合評価）を作るツール。料理を指定して固定し、残りをおまかせで埋めたり、プロットごとにキャラクターの好物や苦手を登録したりでき、結果はコピーして貼り付けられる。白地に黒の枠線とピンク・水色の差し色で、角を斜めに切ったネオン調のカード型画面。ダークモードにも切り替えられる。献立メーカー、メニュージェネレーター。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--soft2:#f2f0f5;--onband:#ffffff;color-scheme:light;--bg:#ffffff;--card:#ffffff;--ink:#15131c;--sub:#5f5a6b;--line:#e4e0ea;--soft:#fff0f7;--band:#15131c;--frame:#15131c;--acc:#ff2d95;--cy:#18d6f0;--egg:#18d6f0;--rice:#15131c;--dot:rgba(21,19,28,.13);--likebg:#ffe0f0;--likefg:#c2006a}
+:root[data-mode=dark]{--soft2:#211d27;color-scheme:dark;--bg:#100e14;--card:#18151d;--ink:#cfc8d6;--sub:#8b8496;--line:#2b2632;--soft:#221b26;--band:#09080c;--frame:#6f6879;--rice:#9a93a5;--dot:rgba(255,255,255,.05);--likebg:#3a1429;--likefg:#e58ab8;--acc:#cf3f86;--cy:#3fa9ba;--onband:#d6d0dc}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif;font-weight:800;line-height:1.15;margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:8px 14px}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--onband);font-weight:700}
+button.danger{background:#b3261e;border-color:#b3261e;color:var(--onband)}
+button:disabled{opacity:.45;cursor:default}
+input,select,textarea{font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px;width:100%}
+:focus-visible{outline:3px solid var(--egg);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+.muted{color:var(--sub);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--band);color:var(--onband);padding-block:14px}
+.top .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:flex-end;justify-content:space-between}
+.top .kick{margin:0 0 2px;font-size:13px;opacity:.85}
+.top h1{font-size:clamp(26px,5vw,40px)}
+.plot{display:flex;gap:8px;align-items:center;flex:1 1 260px;max-width:440px}
+.plot label{font-size:14px;opacity:.85;flex:none}
+.plot select{flex:1;width:auto;background:#fff7ef;color:#2a1c15;border:0}
+.plot button{flex:none;background:transparent;color:var(--onband);border-color:rgba(255,247,239,.4)}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs .wrap{display:flex;gap:2px;overflow-x:auto}
+.tabs button{border:0;background:none;border-radius:0;border-bottom:3px solid transparent;flex:none;font-weight:700;color:var(--sub)}
+.tabs button[aria-current=page]{color:var(--ink);border-bottom-color:var(--acc)}
+@media(max-width:899px){
+.tabs{position:fixed;top:auto;bottom:0;left:0;right:0;z-index:8;border-top:1px solid var(--line);border-bottom:0;padding-bottom:env(safe-area-inset-bottom)}
+.tabs .wrap{padding-inline:4px;gap:0}
+.tabs button{flex:1 1 0;font-size:13px;padding:6px 2px;border-bottom:0;border-top:3px solid transparent}
+.tabs button[aria-current=page]{border-top-color:var(--acc)}
+body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+body.k{padding-bottom:calc(126px + env(safe-area-inset-bottom))}
+}
+</style>
+<header class="top"><div class="wrap">
+<div class="trow"><div><p class="kick">AIチャット・ロールプレイ用</p><h1><span><em>献立</em>ジェネレーター</span><button class="tip" data-act="tip" data-k="app" aria-label="このツールの説明を見る"></button></h1></div><button id="thm" data-act="theme">ダーク</button></div>
+</div></header>
+<nav class="tabs" aria-label="画面切り替え"><div class="wrap">
+<button data-tab="kondate">献立</button><button data-tab="plot">プロット</button><button data-tab="saved">保存した献立</button><button data-tab="more">設定</button>
+</div></nav>
+
+<style>
+main{padding-block:20px 48px}
+.bar{display:grid;gap:10px;margin-bottom:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lab{font-size:14px;color:var(--sub);font-weight:700;margin-right:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border-radius:999px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:var(--onband);font-weight:700}
+.sel{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--sub)}
+.sel select{width:auto}
+.meals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;align-items:start}
+.meal,.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px}
+.meal>header,.card>header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.meal h2{font-size:26px}
+.kc{font-family:"M PLUS Rounded 1c",sans-serif;font-size:28px;font-weight:700;color:var(--acc)}
+.kc small{font-size:14px;margin-left:2px}
+.items{list-style:none;margin:0 0 12px;padding:0}
+.items li{display:flex;gap:6px;align-items:center;border-bottom:1px dashed var(--line);padding-block:4px}
+.it{flex:1;text-align:left;border:0;background:none;padding:6px 4px;display:grid;gap:2px}
+.it:hover{background:var(--soft)}
+.cat{font-size:13px;color:var(--sub)}
+.nm{font-weight:700;line-height:1.45}
+.bds{display:flex;flex-wrap:wrap;gap:4px}
+.bd{font-size:13px;border-radius:999px;padding:1px 9px;background:var(--soft);display:inline-block}
+.bd.like{background:#ffe6a1;color:#5a3d00}
+.bd.warn{background:#ffd8cc;color:#8a2408}
+.lk{flex:none;width:44px;padding:0;border:0;background:none;color:var(--sub);display:grid;place-items:center;opacity:.6}
+.lk.on{color:var(--acc);opacity:1}
+.req{background:var(--soft);border-radius:16px;padding:10px 12px;margin-bottom:10px}
+.req label{display:block;font-size:14px;font-weight:700;color:var(--sub);margin-bottom:4px}
+.reqrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.req .muted{margin:6px 0 0;font-size:13px}
+.miss{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 0;font-size:14px}
+.nd{margin-bottom:12px}
+.nd p{margin:0 0 4px;font-size:14px}
+.nag{background:#fff3c7;color:#4a3500;border-radius:16px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.nag p{margin:0;font-weight:700}
+.seg{display:none}
+/* 一覧で見やすい詰めた表示 */
+main{font-size:14px;line-height:1.5}
+.meal{padding:12px 14px}
+.meal h2{font-size:20px}
+.kc{font-size:20px}
+.meal>header{margin-bottom:4px}
+.items{margin-bottom:8px}
+.items li{padding-block:0;gap:2px}
+.it{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:0 6px;align-items:baseline;padding:4px 2px;min-height:38px}
+.it .cat{font-size:12px;line-height:1.3}
+.it .nm{font-size:14px;font-weight:500;line-height:1.4}
+.it .bds{grid-column:2}
+.bd{font-size:12px;padding:0 7px}
+.lk{width:38px;min-height:38px}
+.lk svg{width:17px;height:17px}
+.req{padding:8px 10px;margin-bottom:6px}
+.req label{font-size:13px;margin-bottom:2px}
+.req input,.add input{min-height:40px}
+.req button,.add button{min-height:40px;padding:6px 12px}
+.add{margin-bottom:8px}
+.pfc{height:10px}
+.pfcl{font-size:13px;margin:4px 0 6px;gap:10px}
+.ev{font-size:14px;margin-bottom:6px;line-height:1.55}
+.nd summary{min-height:36px;font-size:13px}
+.nums dd{font-size:15px}
+.acts button,.bar button,.chip{min-height:40px;padding:6px 12px;font-size:14px}
+.pv{margin:0 0 8px;white-space:pre-wrap;font:13px/1.6 "Zen Kaku Gothic New","Hiragino Sans",sans-serif;background:var(--soft);border-radius:12px;padding:10px 12px}
+.vt{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.vt button{border:0;border-radius:0;min-height:40px}
+.vt button[aria-pressed=true]{background:var(--band);color:var(--onband)}
+
+/* さらに小さめの文字サイズ */
+body{font-size:13px;line-height:1.5}
+main{font-size:13px}
+.top{padding-block:8px}
+.top .kick{font-size:11px}
+.top h1{font-size:20px}
+.plot label{font-size:12px}
+.plot select{min-height:36px;padding:4px 10px}
+.plot button{min-height:36px;padding:4px 10px;font-size:13px}
+.tabs button{font-size:13px;min-height:40px;padding:6px 10px}
+main{padding-block:12px 40px}
+.bar{gap:6px;margin-bottom:10px}
+.lab{font-size:12px}
+.acts button,.bar button,.chip,.mb button,.seg button,.abar button,.sel select{min-height:34px;padding:4px 10px;font-size:13px}
+.sel{font-size:12px}
+.meal{padding:10px 12px;border-radius:16px}
+.meal h2{font-size:16px}
+.kc{font-size:16px}.kc small{font-size:11px}
+.it{grid-template-columns:3.4em minmax(0,1fr);min-height:32px;padding:3px 2px}
+.it .cat{font-size:11px}
+.it .nm{font-size:13px}
+.bd{font-size:11px}
+.lk{width:34px;min-height:32px}
+.lk svg{width:15px;height:15px}
+.req{padding:6px 8px}
+.req label{font-size:11px}
+.req button,.add button{min-height:36px;font-size:13px}
+.req input,.add input{min-height:36px;padding:4px 10px}
+.pfc{height:8px}
+.pfcl{font-size:11px}
+.ev{font-size:13px}
+.nd summary{font-size:12px;min-height:30px}
+.nums dt{font-size:11px}.nums dd{font-size:13px}
+.pv{font-size:12px;line-height:1.55;padding:8px 10px}
+.muted{font-size:12px}
+.card{padding:12px;border-radius:16px}
+.card h3,#mbody h3{font-size:16px}
+.head h2,main>h2{font-size:20px}
+.drow small,.sug small,.opt small{font-size:11px}
+.sug button,.opt{min-height:36px;padding:4px 10px;font-size:13px}
+.vt button{min-height:34px}
+footer{font-size:12px;padding-block:14px 24px}
+@media(max-width:899px){
+.tabs button{font-size:12px;min-height:44px}
+.seg{padding-block:4px}
+.seg button{padding:3px}
+.seg button small{font-size:11px}
+body{padding-bottom:calc(52px + env(safe-area-inset-bottom))}
+body.k{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+.abar:not([hidden]){bottom:calc(49px + env(safe-area-inset-bottom));padding:6px 10px}
+}
+.abar{display:none}
+@media(max-width:899px){
+.dk{display:none!important}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;position:sticky;top:0;z-index:4;background:var(--bg);padding-block:8px;margin:-8px 0 10px}
+.seg button{display:grid;gap:0;line-height:1.3;padding:6px}
+.seg button small{font-size:13px;color:var(--sub)}
+.seg button[aria-pressed=true]{background:var(--band);border-color:var(--band);color:var(--onband)}
+.seg button[aria-pressed=true] small{color:#f1d9c9}
+.meal:not(.on){display:none}
+.abar:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px;position:fixed;left:0;right:0;bottom:calc(57px + env(safe-area-inset-bottom));padding:8px 12px;background:var(--card);border-top:1px solid var(--line);z-index:7}
+}
+.add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:14px}
+.sug{grid-column:1/-1;display:grid;gap:4px}
+.sug button{text-align:left;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;background:var(--soft);border:0}
+.sug small,.opt small{color:var(--sub);font-size:13px}
+.pfc{display:flex;height:14px;border-radius:999px;overflow:hidden;background:var(--line)}
+.sp{background:var(--acc)}.sf{background:var(--egg)}.sc{background:var(--rice)}
+.pfcl{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;margin:6px 0 10px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin:0 0 12px}
+.nums div{background:var(--soft);border-radius:12px;padding:6px 10px}
+.nums dt{font-size:13px;color:var(--sub)}
+.nums dd{margin:0;font-weight:700;font-size:18px}
+.ev{margin:0 0 14px;font-size:15px}
+.acts,.mb{display:flex;flex-wrap:wrap;gap:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.head h2,main>h2{font-size:30px;margin-bottom:8px}
+.card h3{font-size:22px}
+.tr{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.hit{font-size:14px;margin:8px 0 12px}.hit b{display:block;color:var(--sub)}
+.drow{display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.drow small{display:block;color:var(--sub);font-size:13px}
+.mini{margin:8px 0;padding-left:1.2em}
+.sv pre{white-space:pre-wrap;font:14px/1.6 "Zen Kaku Gothic New",sans-serif;background:var(--soft);padding:10px;border-radius:12px}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--sub)}
+.filebtn{position:relative;display:inline-flex;align-items:center;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:8px 14px;cursor:pointer;background:var(--card)}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.backup .card{margin-bottom:14px}.backup .card h3{margin-bottom:10px}
+</style>
+<main class="wrap" id="view"><p class="muted">読み込み中…</p></main>
+<div id="abar" class="abar" hidden></div>
+
+<style>
+footer{border-top:1px solid var(--line);padding-block:14px 24px;color:var(--sub);font-size:12px}
+footer p{margin:0 0 6px;max-width:70ch}
+.modal{position:fixed;inset:0;background:rgba(20,10,5,.55);display:grid;place-items:end center;z-index:20;padding:12px}
+.modal[hidden]{display:none}
+.mbox{background:var(--card);color:var(--ink);width:min(560px,100%);max-height:88vh;overflow:auto;border-radius:20px;padding:22px 16px 18px;position:relative}
+@media(min-width:700px){.modal{place-items:center}}
+.mbox .x{position:absolute;top:6px;right:6px;border:0;background:none;font-size:24px;width:44px}
+#mbody{display:grid;gap:10px}
+#mbody h3{font-size:16px;padding-right:40px}
+#mbody label{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--sub)}
+.list{display:grid;gap:6px}
+.opt{text-align:left;display:grid;gap:2px;background:var(--soft);border:0}
+.opt.on{outline:2px solid var(--acc)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+fieldset{border:1px solid var(--line);border-radius:12px;display:flex;flex-wrap:wrap;gap:4px 16px;margin:0}
+legend{font-size:12px;font-weight:700;color:var(--sub)}
+#mbody .ck{display:flex;flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-weight:400;min-height:44px}
+.ck input{width:22px;min-height:22px;height:22px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:var(--band);color:var(--onband);padding:10px 18px;border-radius:999px;opacity:0;transition:.2s;pointer-events:none;z-index:30;max-width:90vw}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<footer><div class="wrap">
+<p>栄養の値は、日本食品標準成分表などを参考にした1人前の概算です。ロールプレイや創作で楽しむためのもので、実際の食事管理や健康管理には使わないでください。</p>
+<p>入力したデータはこの端末のブラウザの中にだけ保存され、外部には送信されません。</p>
+<p>個人が作った非公式のツールです。</p>
+<p class="flinks"><button class="fl" data-act="about">このサイトについて</button><button class="fl" data-act="privacy">プライバシーポリシー</button></p>
+<p class="copy"><small>© 2026 AngelSuccubus All Rights Reserved.</small></p>
+</div></footer>
+<div id="modal" class="modal" hidden><div class="mbox" role="dialog" aria-modal="true"><button class="x" data-act="mclose" aria-label="閉じる"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button><div id="mbody"></div></div></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<style>
+/* ===== テーマ：ネオン×サイバー×小悪魔 ===== */
+html{background:var(--band)}
+body{background:var(--bg)}
+button{border-radius:3px;border:1.5px solid var(--frame);background:var(--card);font-weight:700}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--onband);border-radius:0;clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px)}
+input,select,textarea{border:1.5px solid var(--frame);border-radius:3px}
+:focus-visible{outline:3px solid var(--cy)}
+.top{background:var(--band);color:var(--onband);border-bottom:3px solid var(--acc);box-shadow:0 3px 0 var(--cy)}
+.top h1{display:flex;align-items:center;gap:6px;color:var(--onband)}
+.top h1 em{font-style:normal;color:var(--acc)}
+.emb{width:40px;height:25px;flex:none}
+.top .kick{color:var(--cy);opacity:1}
+.plot{flex:0 1 auto;max-width:none;gap:6px}
+.plot button{min-height:32px;padding:3px 10px;font-size:12px;font-weight:700;border-radius:3px}
+#plotBtn{max-width:min(60vw,320px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+#plotBtn::after{content:" ▾";color:var(--acc)}
+.top .wrap{display:block}
+.trow{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+#thm{flex:none;min-height:32px;padding:3px 10px;font-size:12px;font-weight:700;border-radius:3px;color:var(--onband);background:transparent;border:1.5px solid rgba(255,255,255,.4)}
+.top .plot{margin-top:8px}
+.ph{display:none!important}
+@media(max-width:899px){.ph{display:inline-flex!important}}
+textarea.pv{display:block;font-size:16px!important;line-height:1.55!important;width:131.58%;transform:scale(.76);transform-origin:0 0;margin:0;resize:none;resize:vertical;min-height:0;color:var(--ink);border-top:0;border-right:0;border-bottom:0}
+.ctx{display:grid;gap:6px;margin-bottom:8px}
+.cline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.cline .lab{width:5.5em;flex:none;margin:0}
+.pctx{min-height:34px;padding:4px 10px;font-size:13px;max-width:calc(100% - 7em);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pctx::after{content:" ▾";color:var(--acc)}
+.help{background:var(--soft);border-left:3px solid var(--cy);padding:0 10px;margin-bottom:10px;font-size:13px}
+.help summary{min-height:32px;font-size:12px;color:var(--ink)}
+.help ol{margin:0 0 8px;padding-left:1.4em}
+.help b{color:var(--acc)}
+.opts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px;padding-top:10px;border-top:1px dashed var(--line)}
+.opts .lab{margin:0}
+.addl{margin:0 0 8px}
+.addl button{min-height:32px;padding:3px 10px;font-size:12px;border-style:dashed}
+.navc{display:grid;gap:4px;text-align:left;min-height:72px;padding:14px 16px}
+.navc b{font-size:15px}
+.navc small{color:var(--sub);font-size:12px;font-weight:400}
+.back{border:0;background:none;color:var(--acc);padding:0;min-height:32px;margin-bottom:6px}
+.pcard{margin-bottom:16px}
+.panel{border:1.5px solid var(--frame);background:var(--card);margin-bottom:10px}
+.prow{display:grid;grid-template-columns:7.4em minmax(0,1fr);align-items:center;gap:8px;padding:6px 10px;border-top:1px dashed var(--line)}
+.prow:first-child{border-top:0}
+.prow .lab{white-space:nowrap;margin:0;font-size:12px}
+.rowc{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sg{display:inline-flex;border:1.5px solid var(--frame);border-radius:3px;overflow:hidden;max-width:100%}
+.sg button{border:0;border-radius:0;min-height:30px;padding:3px 10px;font-size:12px;line-height:1.2;background:var(--card);clip-path:none}
+.sg button+button{border-left:1px solid var(--line)}
+.sg button[aria-pressed=true]{background:var(--band);color:var(--onband);box-shadow:inset 0 -3px 0 var(--acc)}
+.panel .chips{gap:6px;align-items:center;align-content:flex-start}
+.panel .chips .chip{height:30px}
+.zsel{font-size:16px;zoom:.78;width:auto;max-width:128%;min-height:38px;padding:4px 10px;font-weight:700}
+.panel .chip,.pctx,.mini{min-height:30px;padding:3px 10px;font-size:12px;line-height:1.2}
+.pctx{max-width:100%}
+.cacts{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0 0 10px}
+.cacts button{min-height:36px;font-size:13px}
+button.dash{border-style:dashed;color:var(--acc)}
+.cfoot{justify-content:flex-end}
+button.txt{border:0;background:none;color:var(--sub);text-decoration:underline;min-height:32px;padding:3px 6px;font-weight:400;font-size:12px}
+.toast.act{pointer-events:auto;display:flex;align-items:center;gap:12px;padding:6px 8px 6px 16px;width:max-content}
+.toast.act span{white-space:nowrap}
+.toast{text-align:center}
+.tundo{flex:none;white-space:nowrap}
+.tundo{min-height:32px;padding:3px 12px;background:var(--acc);border-color:var(--acc);color:var(--onband);font-size:13px}
+@media(max-width:899px){.toast{bottom:calc(112px + env(safe-area-inset-bottom))}}
+.pfoot{border-top:1px dashed var(--line);padding:6px 10px}
+.pfoot .mini{width:100%}
+.pfcl{font-size:11px!important;flex-wrap:nowrap!important;gap:8px!important;align-items:center}
+.pfcl span{white-space:nowrap}
+@media(max-width:899px){body,body.k{padding-bottom:0!important}footer{padding-bottom:calc(64px + env(safe-area-inset-bottom))!important}body.k footer{padding-bottom:calc(130px + env(safe-area-inset-bottom))!important}.abar:not([hidden]){bottom:calc(46px + env(safe-area-inset-bottom))!important}}
+.pvw{overflow:hidden;margin-bottom:8px}
+body.lock{position:fixed;left:0;right:0;overflow:hidden}
+.mbox{overscroll-behavior:contain}
+.top .tip::before{background:var(--onband);color:#15131c}
+.hr{display:flex;align-items:center;gap:8px}
+.pen{width:32px;height:32px;min-height:32px;padding:0;display:grid;place-items:center;border:1.5px solid rgba(255,255,255,.45);background:transparent;color:var(--onband);border-radius:3px}
+.pen.on{background:var(--acc);border-color:var(--acc)}
+.edn{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;background:var(--likebg);border-left:3px solid var(--acc);padding:6px 8px;margin-bottom:8px;font-size:12px}
+.edn span{flex:1 1 100%}
+.it.st{cursor:default}
+.ev{font-size:12px!important;line-height:1.7!important;color:var(--ink);margin-bottom:4px!important}
+.ndh{margin:0 0 4px!important;font-weight:700;color:var(--sub)}
+.nd summary{list-style:none;gap:6px;font-size:12px!important}
+.nd summary::-webkit-details-marker{display:none}
+.nd summary::after{content:"▾";color:var(--acc);transition:transform .15s}
+.nd[open] summary::after{transform:rotate(180deg)}
+.nd .nums{margin-bottom:8px;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px}
+.nd .nums div{padding:4px 8px}
+.nd .nums dt{font-size:11px!important}
+.nd .nums dd{font-size:13px!important}
+.nd p{font-size:12px!important}
+:root[data-mode=dark] .sg button[aria-pressed=true],:root[data-mode=dark] .seg button[aria-pressed=true]{background:#2c2533;border-color:#2c2533}
+:root[data-mode=dark] .tip::before{background:var(--sub);color:var(--bg)}
+:root[data-mode=dark] .top .tip::before{background:var(--onband);color:var(--bg)}
+:root[data-mode=dark] .meal h2 .tip::before{background:var(--cy);color:var(--bg)}
+:root[data-mode=dark] input::placeholder,:root[data-mode=dark] textarea::placeholder{color:#5f5869}
+.panel{padding:4px 0}
+.seg{gap:8px}
+.seg button{border-radius:0;clip-path:polygon(9px 0,100% 0,100% 100%,0 100%,0 9px);border-width:2px}
+.sh{display:flex;align-items:center;gap:8px;width:max-content;max-width:100%;background:var(--band);color:var(--onband);font:800 12px/1.2 "M PLUS Rounded 1c",sans-serif;padding:4px 22px 4px 10px;margin:12px 0 8px!important;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+.sh::after{content:"";width:22px;height:7px;background:linear-gradient(115deg,transparent 0 12%,var(--acc) 12% 30%,transparent 30% 42%,var(--acc) 42% 60%,transparent 60% 72%,var(--cy) 72% 90%,transparent 90%)}
+.it{grid-template-columns:4.4em minmax(0,1fr)!important;align-items:center!important}
+.it .cat{justify-self:start;font-size:10.5px!important;font-weight:700;line-height:1.5!important;padding:0 6px;border:1px solid var(--frame);color:var(--ink);clip-path:polygon(4px 0,100% 0,100% 100%,0 100%,0 4px)}
+.it .cat.c-m{background:var(--band);border-color:var(--band);color:var(--onband)}
+.it .bds{grid-column:2}
+.items li.lkd{background:linear-gradient(90deg,var(--soft),transparent 70%)}
+.items li.lkd .nm::after{content:" 固定中";font-size:10.5px;color:var(--acc);font-weight:700}
+.ev{background:var(--soft);padding:8px 12px!important;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+.nd .nums div{clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%)}
+.pfcl{margin-bottom:0!important}
+.nd .nums{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:4px!important}
+.nd .nums div{padding:4px 6px!important}
+.nd .nums dt{font-size:10px!important;white-space:nowrap}
+.req{clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+/* ---- 仕上げ：角カットは「塗り」の要素だけ、線の要素は角を切らない ---- */
+.seg button{clip-path:polygon(9px 0,100% 0,100% 100%,0 100%,0 9px);border:0!important;background:var(--soft2);color:var(--sub);min-height:44px!important}
+.seg button small{color:var(--sub)}
+.seg button[aria-pressed=true]{background:var(--band)!important;color:var(--onband)!important;box-shadow:inset 0 -3px 0 var(--acc)}
+.it .cat{clip-path:polygon(5px 0,100% 0,100% 100%,0 100%,0 5px);border:0!important;background:var(--soft2);color:var(--sub)!important;width:3.9em;text-align:center;padding:1px 0!important}
+.it .cat.c-m{background:var(--band);color:var(--onband)!important}
+.it{grid-template-columns:4.9em minmax(0,1fr)!important;column-gap:8px!important}
+.it .cat{width:4.6em!important;white-space:nowrap}
+:root[data-mode=dark] .it .cat.c-m{background:#3a3142}
+.req{clip-path:none}
+.sh .tip{margin-left:-2px}
+.sh .tip::before{background:var(--onband)!important;color:var(--band)!important;width:14px;height:14px;font-size:10px}
+.meal{padding:12px 14px!important}
+.meal>header{margin:-12px -14px 12px!important;padding:8px 14px 8px 20px!important}
+.items li{min-height:40px}
+.cacts{margin:10px 0 4px!important}
+.sh{margin:16px 0 8px!important}
+.pfc{height:8px!important}
+.pfcl{margin-top:6px!important}
+.panel .prow{padding:8px 12px}
+.panel .pfoot{padding:8px 12px 10px}
+.lab .tip,.rlab .tip{margin-left:4px}
+.nd p:not(.sh){color:var(--sub);margin:2px 0!important}
+.cfoot{margin-top:6px}
+.req{background:var(--soft2)!important;border-left:0!important;padding:10px 12px!important}
+.req label{color:var(--ink)!important;font-weight:700}
+.req label::before{content:"♡ ";color:var(--acc)}
+.req input{background:var(--card)}
+.modal.full{place-items:stretch;padding:0}
+.modal.full .mbox{width:100%;max-width:680px;margin:0 auto;height:100%;max-height:none;border:0;clip-path:none;background:var(--card);padding:10px 20px 32px}
+.guide{display:grid;gap:10px;font-size:13px;line-height:1.75}
+.guide p{margin:0}
+.gtalk{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:6px}
+.gtalk.r{grid-template-columns:minmax(0,1fr) 96px;margin-top:-18px}
+.gtalk img{width:96px;height:auto;display:block}
+.gbub.r{justify-self:end;text-align:right}
+.gbub.r em{font-style:normal;color:var(--acc)}
+.gbub.l::after{left:-10px!important;bottom:auto!important;top:50%;margin-top:-8px;transform:rotate(135deg)!important}
+.gbub.r::after{left:auto!important;right:-10px;bottom:auto!important;top:50%;margin-top:-8px;transform:rotate(-45deg)!important}
+.gbub{position:relative;justify-self:start;max-width:100%;background:var(--card);border:2px solid var(--frame);border-radius:22px;padding:10px 16px;font-weight:700;font-size:14px}
+.gbub::after{content:"";position:absolute;left:28px;bottom:-11px;width:16px;height:16px;background:var(--card);border-right:2px solid var(--frame);border-bottom:2px solid var(--frame);transform:rotate(45deg)}
+.gt{font-size:22px!important;border:0!important;padding:8px 0 0!important}
+.gt em{font-style:normal;color:var(--acc)}
+.gsteps{list-style:none;counter-reset:g;margin:0;padding:0;display:grid;gap:8px}
+.gsteps li{counter-increment:g;display:grid;grid-template-columns:30px minmax(0,1fr);gap:2px 10px;background:var(--soft2);padding:10px 12px;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+.gsteps li::before{content:counter(g);grid-row:span 2;width:28px;height:28px;display:grid;place-items:center;background:var(--acc);color:var(--onband);font:800 14px "M PLUS Rounded 1c",sans-serif;clip-path:polygon(6px 0,100% 0,100% 100%,0 100%,0 6px)}
+.gsteps b{font-size:14px}
+.gsteps span{color:var(--sub)}
+.glist{margin:0;padding-left:1.2em;display:grid;gap:6px}
+.glist li::marker{color:var(--acc)}
+.guide .mb{margin-top:12px}
+.guide .mb button{width:100%;min-height:48px}
+.hero{position:relative;display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:0;margin:0 -4px 6px;padding:14px 10px 0;background:linear-gradient(135deg,transparent 11.3px,var(--frame) 11.3px 13.6px,transparent 13.6px) top left/30px 30px no-repeat border-box,linear-gradient(160deg,var(--likebg),var(--card) 70%);border:2px solid var(--frame);clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);overflow:hidden}
+.hc{position:relative;display:grid;justify-items:center;align-content:end;min-height:250px}
+.hc img{display:block;width:auto;height:190px;position:relative;z-index:1}
+.hc.r img{height:200px}
+.hb{position:relative;z-index:2;margin:0 0 10px!important;background:var(--card);border:2px solid var(--frame);border-radius:16px;padding:8px 12px;font-size:12.5px!important;font-weight:700;line-height:1.45!important;text-align:center}
+.hb::after{content:"";position:absolute;left:50%;bottom:-9px;width:14px;height:14px;margin-left:-7px;background:var(--card);border-right:2px solid var(--frame);border-bottom:2px solid var(--frame);transform:rotate(45deg)}
+.hb{box-shadow:3px 3px 0 var(--cy)}
+.hb.pk{box-shadow:3px 3px 0 var(--acc)}
+.hb em{font-style:normal;color:var(--acc);font-size:15px}
+.hheart{position:absolute;left:46%;top:58px;width:26px;color:var(--acc);transform:rotate(-12deg)}
+.htitle{grid-column:1/-1;position:relative;z-index:3;margin:-26px -10px 0;background:var(--band);color:var(--onband);padding:8px 14px 10px;display:grid;gap:0;box-shadow:0 -3px 0 var(--acc)}
+.htitle span{font-size:11px;color:var(--cy)}
+.htitle b{font:800 22px/1.15 "M PLUS Rounded 1c",sans-serif}
+.htitle b em{font-style:normal;color:var(--acc)}
+.author{display:grid;gap:6px;background:var(--soft2);padding:10px 12px;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+.author b{font-size:14px}
+.alinks{display:flex;flex-wrap:wrap;gap:8px}
+.alinks a{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border:1.5px solid var(--frame);color:var(--ink);text-decoration:none;font-weight:700;font-size:12px;background:var(--card)}
+footer a{color:inherit}
+.modal.full .x{position:sticky;top:0;margin:0 -6px 10px auto;z-index:30;width:44px;height:44px;border-radius:50%;background:var(--card);border:1.5px solid var(--frame);display:grid;place-items:center;font-size:20px;box-shadow:2px 2px 0 var(--acc)}
+.guide mark{background:linear-gradient(transparent 58%,rgba(255,45,149,.32) 58%);color:inherit;font-weight:700;padding:0 1px}
+:root[data-mode=dark] .guide mark{background:linear-gradient(transparent 58%,rgba(207,63,134,.45) 58%)}
+.mbox .x{padding:0!important;line-height:0!important;display:grid!important;place-items:center}
+.mbox .x svg{display:block}
+footer .flinks{max-width:none!important;display:flex;justify-content:center;flex-wrap:wrap;gap:4px 20px;margin:16px 0 0!important;padding-top:10px;border-top:1px solid rgba(255,255,255,.15);opacity:.8}
+footer .fl{background:none;border:0;color:inherit;font-size:12px;font-weight:400;text-decoration:none;min-height:36px;padding:4px 2px}
+footer .copy{max-width:none!important;margin:2px 0 0!important;text-align:center;opacity:.8}
+footer .copy small{font-size:11px;letter-spacing:.03em}
+#mlist{height:min(46vh,400px);overflow-y:auto;align-content:start;overscroll-behavior:contain;padding:2px}
+.modal.sheet{padding:0;place-items:end center}
+.modal.sheet .mbox{height:min(90vh,760px);max-height:none;display:flex;flex-direction:column;padding:14px 14px calc(12px + env(safe-area-inset-bottom));overflow:hidden}
+@media(min-width:700px){.modal.sheet{place-items:center;padding:12px}}
+.modal.sheet #mbody{flex:1;min-height:0;display:flex}
+.pk{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.pkh{display:grid;gap:8px;flex:none}
+.pkh h3{display:flex;align-items:baseline;gap:8px}
+.pkh h3 small{font:400 12px "Zen Kaku Gothic New",sans-serif;color:var(--sub)}
+.pk .mfil{flex-wrap:nowrap!important;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.pk .mfil::-webkit-scrollbar{display:none}
+.pk .mfil .chip{flex:none}
+.pk .mfnote{margin:0!important}
+.pk .mfnote[hidden]{display:none}
+#mlist{flex:1!important;min-height:0;height:auto!important;display:flex!important;flex-direction:column;gap:4px;overflow-y:auto}
+#mlist .opt{flex:none;display:grid;gap:1px;padding:8px 12px!important;min-height:0!important;text-align:left;line-height:1.4}
+#mlist .opt span{font-size:13px;font-weight:700}
+#mlist .opt small{font-size:11px}
+.pkf{flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;padding-top:8px;border-top:1px solid var(--line)}
+.pkf button{min-height:44px}
+.mnew{display:grid;gap:8px;padding:12px 2px}
+.mnew p{margin:0;font-size:13px;color:var(--sub)}
+.mnew button{min-height:44px}
+.reqbox{display:grid;gap:10px;border:2px dashed var(--acc);padding:12px 14px}
+.reqbox p{margin:0}
+.mreq{display:flex;align-items:center;justify-content:center;min-height:44px;background:var(--band);color:var(--onband);box-shadow:3px 3px 0 var(--acc);text-decoration:none;font-weight:700;font-size:13px;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.mreqn{margin:0!important;font-size:11px!important}
+a.navc{text-decoration:none;color:var(--ink)}
+.mfnote{flex:1 1 100%;margin:2px 0 0;font-size:11px!important}
+.mfil{display:flex;flex-wrap:wrap;gap:6px}
+.mfil .chip{min-height:32px;padding:3px 10px;font-size:12px}
+.zsel{min-height:46px!important}
+.tip{width:30px!important;height:30px!important;min-height:30px!important;margin:-3px -2px!important}
+@media(min-width:900px){.pfoot .mini{width:auto!important;padding-inline:24px!important}.pfoot{display:flex;justify-content:flex-end}}
+.meal h2 .tip::before,:root[data-mode=dark] .meal h2 .tip::before{background:var(--onband)!important;color:var(--band)!important}
+.meal h2 .tip,.sh .tip{margin:0 -4px!important}
+.cacts{margin-bottom:22px!important}
+.sh+.pfc{margin-top:12px!important}
+/* ===== 他タブも献立画面と同じルールに ===== */
+#view>h2,#view .head h2,#view .backup>h2{display:inline-flex!important;align-items:center;gap:8px;width:max-content;max-width:100%;background:var(--band);color:var(--onband);font-size:16px!important;line-height:1.3;padding:7px 26px 7px 12px;margin:4px 0 12px!important;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+#view>h2::after,#view .head h2::after,#view .backup>h2::after{content:"";flex:none;width:22px;height:7px;background:linear-gradient(115deg,transparent 0 12%,var(--acc) 12% 30%,transparent 30% 42%,var(--acc) 42% 60%,transparent 60% 72%,var(--cy) 72% 90%,transparent 90%)}
+#view h2 .tip::before{background:var(--onband)!important;color:var(--band)!important}
+#view .head{align-items:center;margin-bottom:4px}
+#view .head h2{margin-bottom:8px!important}
+#view .head>button{min-height:36px;padding:4px 14px;font-size:13px}
+.card{padding:12px 14px!important;margin-bottom:14px}
+.card>header{background:var(--band);color:var(--onband);margin:-12px -14px 12px!important;padding:8px 14px 8px 22px;align-items:center!important}
+.card>header h3{color:var(--onband);border:0!important;padding:0!important;font-size:15px!important;display:flex;gap:6px;align-items:center}
+.card>header h3::before{content:"♡";color:var(--acc)}
+.card>header .muted{color:#bdb6c8;font-size:11px}
+.card>header .bd.like{background:var(--acc);color:var(--onband)}
+.card .acts{gap:6px;margin-top:10px}
+.card .acts button,.backup .acts button{min-height:36px;padding:4px 12px;font-size:13px}
+.card .acts [data-act=cdel],.card .acts [data-act=svdel],.card .acts [data-act=plotDel],.card [data-act=wipe]{border:0;background:none;color:var(--sub);text-decoration:underline;text-underline-offset:3px;font-weight:400;margin-left:auto;padding:4px 6px}
+.card [data-act=wipe]{margin-left:0;color:#c0392b}
+.grid{gap:0 14px}
+.tr .lab{width:6.5em;flex:none;font-size:12px}
+.hit{background:var(--soft2);padding:8px 10px;font-size:12px!important}
+.hit b{font-size:11px;margin-bottom:2px}
+.mini{list-style:none;padding:0!important;margin:0 0 8px!important}
+.mini li{padding:6px 2px;border-bottom:1px dashed var(--line);font-size:13px}
+.sv details summary{min-height:36px;font-size:12px}
+.sv pre{font-size:12px!important}
+.navc{position:relative;padding-right:36px!important;border:2px solid var(--frame)!important}
+.navc::after{content:"›";position:absolute;right:14px;top:50%;transform:translateY(-55%);font-size:24px;color:var(--acc);font-weight:700}
+.navc b{font-size:14px!important}
+.back{display:flex!important;align-items:center;font-size:13px;font-weight:700;margin-bottom:4px!important}
+.drow{display:grid!important;grid-template-columns:4.9em minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0!important;border-bottom:1px dashed var(--line)!important}
+.drow b{font-size:13px}
+.dtag{justify-self:start;width:4.6em;text-align:center;font-size:10.5px;font-weight:700;padding:1px 0;background:var(--soft2);color:var(--sub);white-space:nowrap;clip-path:polygon(5px 0,100% 0,100% 100%,0 100%,0 5px)}
+.dtag.m{background:var(--band);color:var(--onband)}
+.drow .mb button{min-height:32px;padding:3px 10px;font-size:12px}
+#dq,#dc{min-height:40px}
+.backup>p{font-size:13px}
+#mbody input[type=checkbox]{accent-color:var(--acc)}
+#mbody fieldset{border:0;background:var(--soft2);padding:8px 12px}
+#mbody>.mb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+#mbody>.mb .pri{order:2}
+#mbody>.mb button{min-height:44px}
+#mbody details summary{font-size:12px}
+.bknote{display:grid;gap:8px;background:var(--likebg);border-left:3px solid var(--acc);padding:10px 12px;margin-bottom:14px;font-size:12px}
+.bknote p{margin:0}
+.bknote button{justify-self:start;min-height:32px;padding:3px 12px;font-size:12px}
+.memo{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 8px;background:var(--soft2);padding:8px 10px;margin-bottom:8px;font-size:12px}
+.memo p{margin:0;flex:1 1 60%}
+.memo .txt{margin-left:auto;min-height:24px;padding:0 2px}
+.rowc .mini{padding:4px 12px!important;min-height:34px!important}
+.clist{padding:0!important}
+.crow{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;border-bottom:1px dashed var(--line)}
+.crow:last-of-type{border-bottom:0}
+.cmain{display:grid;gap:2px;text-align:left;border:0;background:none;padding:10px 14px;min-height:56px;font-weight:400}
+.cmain:hover{background:var(--soft2)}
+.cn{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px}
+.cn .bd{font-size:10.5px}
+.cl{font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cl b{display:inline-block;margin-right:6px;color:var(--ink);font-size:11px}
+.csv{display:grid;justify-items:center;gap:0;border:0;background:none;color:var(--sub);font-size:10.5px;font-weight:400;padding:6px 14px;min-height:56px;border-left:1px dashed var(--line)}
+.csv b{font-size:16px;color:var(--acc)}
+.cadd2{padding:10px 14px;border-top:1px dashed var(--line)}
+.clist>.cadd2:first-child{border-top:0}
+.cadd2 button{width:100%;min-height:40px}
+.cempty{padding:14px}
+.cdelm{justify-self:center;color:#c0392b!important;text-decoration:underline;border:0;background:none}
+.sg button{white-space:nowrap;padding:3px 8px!important}
+.prow,.pfoot{grid-template-columns:6.6em minmax(0,1fr)!important}
+.pfoot{display:grid!important;align-items:center;gap:8px}
+.pfoot .lab{white-space:nowrap;font-size:12px}
+.gen2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.gen2 button{display:grid;gap:0;justify-items:center;min-height:44px;padding:4px 6px;line-height:1.3}
+.gen2 b{font-size:12.5px}
+.gen2 small{font-size:10.5px;font-weight:400;color:var(--sub)}
+.gen2 [data-act=all]{background:var(--band);border-color:var(--band);color:var(--onband)}
+.gen2 [data-act=all] small{color:#c9c2d3}
+@media(min-width:900px){.pfoot{display:grid!important}.gen2{max-width:420px}}
+.opnote{background:var(--soft2);border-left:3px solid var(--acc);padding:10px 12px;margin:-4px 0 16px;font-size:12px;display:grid;gap:4px}
+.opnote p{margin:0}
+.nochar{font-size:12px;margin-right:4px}
+:root[data-mode=dark] .gen2 [data-act=all]{background:#2c2533;border-color:var(--acc)}
+.tiptx{margin:0;font-size:13px;line-height:1.7}
+.tip{display:inline-grid;place-items:center;width:24px;height:24px;min-height:24px;padding:0;margin-left:2px;border:0;background:none;vertical-align:middle;clip-path:none}
+.tip::before{content:"?";display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--frame);color:var(--card);font:800 11px/1 "M PLUS Rounded 1c",sans-serif}
+.meal h2 .tip::before{background:var(--cy);color:#15131c}
+.rlab{display:flex;align-items:center;gap:2px;margin-bottom:2px}
+.rlab label{margin:0!important}
+.lab{display:inline-flex;align-items:center}
+.osel{width:auto;min-height:34px;padding:4px 10px;font-size:13px}
+.chip.cadd{border-style:dashed;color:var(--acc)}
+.pickc{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.pickc::after{content:" ▾";color:var(--acc)}
+.cl{max-height:50vh;overflow:auto;padding:2px}
+.ck2{grid-template-columns:20px minmax(0,1fr);align-items:center;column-gap:8px}
+.ck2::before{content:"";width:16px;height:16px;border:2px solid var(--frame);border-radius:2px;grid-row:span 2}
+.ck2.on::before{background:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--card)}
+.ck2.on{outline:2px solid var(--acc)}
+.plot button{color:var(--onband);background:transparent;border-color:rgba(255,255,255,.4)}
+.tabs{background:var(--card);border-bottom:2px solid var(--frame)}
+.tabs button{color:var(--sub)}
+.tabs button[aria-current=page]{color:var(--ink);border-bottom-color:var(--acc)}
+.meal,.card,.mbox,.panel{border:2px solid var(--frame);border-radius:0;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);background:linear-gradient(135deg,transparent 9.9px,var(--frame) 9.9px 12px,transparent 12px) top left/26px 26px no-repeat border-box,linear-gradient(-45deg,transparent 9.9px,var(--frame) 9.9px 12px,transparent 12px) bottom right/26px 26px no-repeat border-box,var(--card)}
+.meal>header{background:var(--band);color:var(--onband);margin:-10px -12px 10px;padding:6px 14px 6px 18px;align-items:center}
+.meal h2{color:var(--onband);display:flex;align-items:center;gap:6px}
+.meal h2::before{content:"♡";color:var(--acc)}
+.meal h2::after{content:"";width:28px;height:9px;background:linear-gradient(115deg,transparent 0 12%,var(--acc) 12% 30%,transparent 30% 42%,var(--acc) 42% 60%,transparent 60% 72%,var(--cy) 72% 90%,transparent 90%)}
+.meal>header .kc{color:var(--acc)}
+.regen{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 4px}
+.regen.one{grid-template-columns:1fr}
+.regen button{display:grid;gap:0;justify-items:center;min-height:48px;padding:5px 8px;line-height:1.3}
+.regen b{font-size:13px}.regen small{font-size:10.5px;font-weight:400;opacity:.8}
+.abar:not([hidden]){grid-template-columns:minmax(0,1fr) minmax(0,2.3fr)!important;align-items:center}
+.abar .cp{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px!important;font-size:16px!important;font-weight:800;letter-spacing:.04em;width:100%}
+.abar .cpw{display:block;filter:drop-shadow(3px 3px 0 var(--cy))}
+.abar .cpw:has(:disabled){filter:none}
+.abar .cp:disabled{filter:none}
+.abar [data-act=save]{min-height:42px!important;font-size:12.5px!important}
+.pregen{border-top:1px dashed var(--line);padding:10px 12px 12px}
+.rnote{text-align:right;margin:0 0 2px;font-size:11.5px}.rnote .txt{font-size:11.5px}
+.cacts.one{grid-template-columns:1fr}
+.sg button:disabled{opacity:.35;cursor:not-allowed}
+.meal>header.lng{flex-wrap:nowrap}
+.meal>header.lng h2{font-size:16px;white-space:nowrap;min-width:0}
+.meal>header.lng h2::after{display:none}
+.meal>header.lng .hr{flex:none;gap:6px}
+.meal>header .kc small{color:var(--onband)}
+.card h3,#mbody h3{border-left:4px solid var(--acc);padding-left:8px}
+.head h2::before,main>h2::before,.backup>h2::before{content:"♡ ";color:var(--acc)}
+.req{background:var(--soft);border-radius:0;border-left:3px solid var(--cy)}
+.req label{color:var(--acc)}
+.chip{border-radius:3px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:var(--onband)}
+.bd{border-radius:3px}
+.bd.like{background:var(--likebg);color:var(--likefg)}
+.bd.like::before{content:"♡ "}
+.bd.warn{background:var(--band);color:var(--cy)}
+.lk.on{color:var(--acc)}
+.sp{background:var(--acc)}.sf{background:var(--cy)}.sc{background:var(--rice)}
+.pfc{border-radius:0;background:var(--line)}
+.nums div{border-radius:0;background:var(--soft)}
+.ev{border-left:3px solid var(--acc);padding-left:8px}
+.pv{background:var(--soft);border-radius:0;border-left:3px solid var(--acc)}
+.it:hover,.opt,.sug button{background:var(--soft)}
+.opt.on{outline:2px solid var(--acc)}
+.seg{background:var(--bg)}
+.seg button[aria-pressed=true],.vt button[aria-pressed=true]{background:var(--band);border-color:var(--band);color:var(--onband);box-shadow:inset 0 -3px 0 var(--acc)}
+.vt{border:1.5px solid var(--frame);border-radius:3px}
+.abar:not([hidden]){background:var(--card);border-top:2px solid var(--frame)}
+.nag{background:var(--likebg);color:var(--ink);border:2px solid var(--acc);border-radius:0}
+.toast{background:var(--band);border:2px solid var(--acc);border-radius:0}
+.modal{background:rgba(21,19,28,.62)}
+.filebtn{border:1.5px solid var(--frame);border-radius:3px;font-weight:700}
+footer{background:var(--band);color:#d9d4e2;border-top:3px solid var(--acc)}
+@media(max-width:899px){
+.tabs{border-top:2px solid var(--frame);border-bottom:0}
+.tabs button[aria-current=page]{border-top-color:var(--acc);color:var(--acc)}
+}
+
+/* ===== ボタンのルール =====
+ 1 pri  ピンク塗り  … その画面でいちばん大事な決定（コピー・保存・決定）
+ 2 sec  黒塗り      … 次に大事な実行（作り直す・入れる）
+ 3 ol   白地＋黒枠  … 補助（献立を保存・キャンセル）
+ 4 dash 点線ピンク  … 追加（＋品を追加・＋キャラを追加）
+ 5 txt  下線テキスト … 小さな操作・削除
+ 塗り（pri/dk/danger）は左上と右下を斜めカット、枠線系（ol/dash）は角なしの四角 */
+button.pri,button.sec,button.danger{border:0!important;border-radius:0!important;clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px)!important;font-weight:800!important;box-shadow:none}
+button.pri{background:var(--acc)!important;color:#fff!important}
+button.sec{background:var(--band)!important;color:#fff!important}
+:root[data-mode=dark] button.sec{background:var(--ink)!important;color:var(--bg)!important}
+:root[data-mode=dark] button.sec small{color:rgba(16,14,20,.7)!important}
+button.danger{background:#d4364a!important;color:#fff!important}
+button.ol{background:var(--card)!important;border:1.5px solid var(--frame)!important;border-radius:0!important;clip-path:none!important;color:var(--ink)!important;font-weight:700!important}
+button.dash{background:transparent!important;border:1.5px dashed var(--acc)!important;border-radius:0!important;clip-path:none!important;color:var(--acc)!important;font-weight:700!important}
+button.txt{border:0!important;background:none!important;clip-path:none!important;color:var(--sub)!important;text-decoration:underline;font-weight:400!important}
+button.pri small,button.sec small{color:rgba(255,255,255,.78)!important}
+button.ol small{color:var(--sub)!important}
+button.pri:disabled,button.sec:disabled,button.ol:disabled{opacity:.4}
+/* 大きさ：L 48px（画面下・作り直す）／M 40px（ふつう）／S 32px（カードの中・小さい操作） */
+.abar button,.regen button{min-height:48px!important}
+button.mini,.card .acts button,.drow .mb button,.bknote button{min-height:32px!important;font-size:12px!important}
+.regen button{display:grid;gap:0;justify-items:center;padding:5px 8px;line-height:1.3}
+
+/* 栄養バランスの上を広く */
+.meal .cacts+p.sh{margin-top:30px!important}
+/* 線のルール：上からピンク3px→水色2px（ヘッダー下・フッター上） */
+.top{border-bottom:3px solid var(--acc)!important;box-shadow:0 2px 0 var(--cy)!important}
+footer{border-top:0!important;box-shadow:none!important;position:relative}
+footer::before{content:"";position:absolute;left:0;right:0;top:-5px;height:5px;background:linear-gradient(to bottom,var(--acc) 0 3px,var(--cy) 3px 5px);pointer-events:none}
+.htitle{box-shadow:none!important}
+/* 設定パネル：枠線なし・うすい背景 */
+.panel{border:0!important;background:var(--soft2)!important}
+.panel .prow+.prow,.panel .pregen{border-top-color:rgba(21,19,28,.1)!important}
+:root[data-mode=dark] .panel .prow+.prow,:root[data-mode=dark] .panel .pregen{border-top-color:rgba(255,255,255,.08)!important}
+
+/* tips（?）は控えめに：白地ではうすいグレー、濃い帯の上ではうすい白 */
+.tip::before{background:#cdc7d6!important;color:#fff!important}
+.top .tip::before,.meal h2 .tip::before,.sh .tip::before,#view h2 .tip::before,.hd .tip::before{background:rgba(255,255,255,.35)!important;color:var(--band)!important}
+:root[data-mode=dark] .tip::before{background:#4a4453!important;color:var(--ink)!important}
+:root[data-mode=dark] .top .tip::before,:root[data-mode=dark] .meal h2 .tip::before,:root[data-mode=dark] .sh .tip::before,:root[data-mode=dark] #view h2 .tip::before{background:rgba(255,255,255,.25)!important;color:var(--band)!important}
+
+.bsec{padding:4px 0 18px;border-bottom:1px dashed var(--line);margin-bottom:6px}
+.bsec:last-child{border-bottom:0}
+.bsec .sh{margin-top:14px!important}
+</style>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
+const norm=s=>String(s||'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).toLowerCase().replace(/\s/g,'');
+const wrap=s=>s?`~~~\n${s}\n~~~`:'';
+const sp=s=>Array.isArray(s)?s.map(x=>String(x).trim()).filter(Boolean):String(s||'').split(/[,、，\n]/).map(x=>x.trim()).filter(Boolean);
+
+const TIMES=['朝','昼','夜'];
+const TK={朝:'a',昼:'h',夜:'y','夜食・体調不良':'ys',お祝い:'iw',クリスマス:'xm',お正月:'ny'};
+const TSL=['夜食・体調不良','お祝い','クリスマス','お正月'],ALLT=TIMES.concat(TSL);
+const tIn=(d,t)=>!TIMES.includes(t)||d.times.includes(t);
+const CAT={m:'主菜',r:'主食',s:'副菜',j:'汁物',d:'果物・デザート',b:'飲み物'};
+const CORD=['m','r','s','j','d','b'];
+const TPLL={朝:['m','r','s','j','b'],昼:['m','r','s','j','b'],夜:['m','r','s','j','d','b']};
+const TPL={朝:['m','r','s','s','j','d','b'],昼:['m','r','s','s','j','d','b'],夜:['m','r','s','s','s','j','d','b']};
+const VORD=['A','B群','C','D','E','K'],MORD=['カルシウム','鉄','亜鉛','カリウム','マグネシウム'],OORD=['DHA','EPA','タウリン'];
+const MEAL={和:{朝:'和朝食',昼:'和定食',夜:'和の夕食'},洋:{朝:'洋風の朝食',昼:'洋風ランチ',夜:'洋風ディナー'},中:{朝:'中華風の朝食',昼:'中華ランチ',夜:'中華の夕食'}};
+const CLB={朝:'朝から活力を養える、食べ応えのある献立。',昼:'食べ応えと栄養バランスを両立した献立。',夜:'一日の疲れを癒やす、満足感のある献立。'};
+const TREAT={朝:['今日だけは特別。幸せな気分で一日を始められる献立。','朝からしっかり満たされる、ちょっと特別な献立。','がんばる一日の前のごほうび。心もお腹も満たされる献立。'],昼:['午後もがんばれる、ごほうびランチの献立。','たまにはこんな日があってもいい。心もお腹も満たされる、特別な献立。','今日だけは特別。幸せな気分になれる献立。'],夜:['明日への活力をたっぷりチャージできる、満足感のある献立。','がんばった自分へのごほうびに。思いきり楽しみたい献立。','たまにはこんな日があってもいい。心もお腹も満たされる、特別な献立。']};
+const CLM={朝:'一日を気持ちよく始められる、バランスのよい献立。',昼:'午後も軽やかに過ごせる、バランスのよい献立。',夜:'ほっとくつろげる、やさしい献立。'};
+// 量の目安ごとの概算 [kcal,P,F,C,食物繊維,塩分]
+const PRE={m:[[180,15,9,8,0.5,1.0],[280,20,16,10,0.8,1.4],[400,25,25,18,1,1.8]],r:[[180,3,0.5,40,0.5,0],[270,4.5,0.8,58,1,0.3],[400,7,2,85,1.5,0.6]],s:[[40,1.5,1.5,5,1.5,0.4],[90,3,4,10,2,0.7],[160,6,9,13,2,1.0]],j:[[30,1.5,1,3,0.6,1.1],[60,3,2.5,6,1.2,1.4],[130,7,6,10,2.5,1.8]],d:[[45,0.5,0.1,11,1,0],[100,2,3,16,1,0.1],[200,3,9,27,0.6,0.2]],b:[[0,0,0,0,0,0],[60,1,1.5,10,0,0],[150,5,6,20,0,0.2]]};
+
+// id,料理名,短い名前,カテゴリ,時間帯,系統,kcal,P,F,C,食物繊維,塩分,ビタミン,ミネラル,その他,栄養ポイント,タグ,グループ,検索キーワード
+const RAW=[
+['m001', '香ばし鮭の塩焼き', '鮭の塩焼き', 'm', '朝昼夜', '和', 160.0, 19.0, 9.0, 0.0, 0.0, 1.2, 'B群,D', '', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea', '', ''],
+['m002', '生姜にんにく醤油の鶏唐揚げ', '唐揚げ', 'm', '昼夜', '和', 380.0, 25.0, 25.0, 14.0, 0.5, 1.8, 'B群', '鉄,マグネシウム', '', '良質なたんぱく質', 'chicken,eggsoy,th_party', '', ''],
+['m003', '特製おろしポン酢ハンバーグ', '和風ハンバーグ', 'm', '昼夜', '和', 330.0, 20.0, 22.0, 13.0, 1.0, 1.7, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '鉄分と亜鉛', 'beef,pork,eggsoy,veg', '', ''],
+['m004', '甘辛豚ロースの生姜焼き', '生姜焼き', 'm', '昼夜', '和', 330.0, 23.0, 21.0, 12.0, 0.5, 1.8, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,veg,eggsoy,alc', '', ''],
+['m005', 'とろり甘辛鯖の味噌煮', '鯖の味噌煮', 'm', '昼夜', '和', 250.0, 18.0, 15.0, 11.0, 0.5, 1.5, 'B群,D', '鉄,マグネシウム', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea,eggsoy,alc', '', ''],
+['m006', 'つやつやぶりの照り焼き', 'ぶりの照り焼き', 'm', '昼夜', '和', 260.0, 21.0, 15.0, 10.0, 0.0, 1.5, 'B群,D', '鉄,マグネシウム', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea,eggsoy,alc,th_ny', '', ''],
+['m007', '脂ののった真あじの開き', 'あじの開き', 'm', '朝昼', '和', 150.0, 20.0, 8.0, 0.0, 0.0, 1.8, 'B群,D', '', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea', '', ''],
+['m008', '半熟ベーコンエッグ', 'ベーコンエッグ', 'm', '朝', '洋', 220.0, 13.0, 18.0, 1.0, 0.0, 1.2, 'B群', '鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,eggsoy', 'egg', ''],
+['m009', 'ふわとろ卵とソーセージ', 'スクランブルエッグとソーセージ', 'm', '朝', '洋', 260.0, 15.0, 22.0, 2.0, 0.0, 1.5, 'B群,A', 'カルシウム,鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,eggsoy,dairy,ca', 'egg', ''],
+['m010', '皮パリジューシーチキンソテー', 'チキンソテー', 'm', '昼夜', '洋', 300.0, 27.0, 21.0, 1.0, 0.0, 1.3, 'B群', '', '', '良質なたんぱく質', 'chicken', '', ''],
+['m011', 'バター香るサーモンムニエル', 'サーモンのムニエル', 'm', '昼夜', '洋', 240.0, 21.0, 15.0, 5.0, 0.2, 1.1, 'B群,D,A', 'カルシウム', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea,dairy,ca', '', ''],
+['m012', '花椒香る本格麻婆豆腐', '麻婆豆腐', 'm', '昼夜', '中', 280.0, 17.0, 19.0, 12.0, 2.0, 2.0, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,eggsoy,veg', '', ''],
+['m013', 'シャキシャキ青椒肉絲', '青椒肉絲', 'm', '昼夜', '中', 260.0, 18.0, 17.0, 10.0, 2.0, 1.8, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '疲労回復を助けるビタミンB1', 'pork,veg', '', ''],
+['m014', 'ぷりぷり海老のチリソース', 'エビチリ', 'm', '昼夜', '中', 200.0, 19.0, 8.0, 13.0, 1.0, 1.8, 'A,C,K,B群,D', 'カリウム', '', '良質なたんぱく質', 'sea,veg', '', ''],
+['m015', 'ふんわり卵とトマトの中華炒め', '卵とトマト炒め', 'm', '朝昼', '中', 190.0, 10.0, 14.0, 6.0, 1.0, 1.1, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '植物性たんぱく質', 'eggsoy,veg', 'egg', ''],
+['m016', '濃厚デミグラス煮込みハンバーグ', '煮込みハンバーグ', 'm', '昼夜', '洋', 380.0, 22.0, 25.0, 18.0, 2.0, 2.0, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '鉄分と亜鉛', 'beef,pork,eggsoy,veg', '', ''],
+['m017', 'ほろほろ牛肉の肉じゃが', '肉じゃが', 'm', '昼夜', '和', 310.0, 15.0, 13.0, 35.0, 4.0, 2.2, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '鉄分と亜鉛', 'beef,veg,alc', '', ''],
+['m018', 'サクサク豚ロースカツ', 'とんかつ', 'm', '昼夜', '和', 480.0, 27.0, 30.0, 26.0, 1.2, 1.8, 'B群', '鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,eggsoy', '', ''],
+['m019', '鶏もも肉の照り焼き', '鶏の照り焼き', 'm', '昼夜', '和', 320.0, 24.0, 19.0, 13.0, 0.2, 1.8, 'B群', '鉄,マグネシウム', '', '良質なたんぱく質', 'chicken,eggsoy,alc', '', ''],
+['m020', '特製タルタルのチキン南蛮', 'チキン南蛮', 'm', '昼夜', '和', 520.0, 29.0, 34.0, 25.0, 1.0, 2.5, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '良質なたんぱく質', 'chicken,eggsoy,veg', '', ''],
+['m021', '鱈ときのこのバター醤油ホイル焼き', '鱈のホイル焼き', 'm', '昼夜', '和', 210.0, 23.0, 10.0, 8.0, 2.5, 1.6, 'A,C,K,B群,D', 'カリウム,カルシウム,鉄,マグネシウム', '', '良質なたんぱく質', 'sea,veg,dairy,eggsoy,alc,ca', '', ''],
+['m022', '海老フライのタルタル添え', '海老フライ', 'm', '昼夜', '洋', 360.0, 21.0, 21.0, 23.0, 1.2, 1.5, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '良質なたんぱく質', 'sea,eggsoy,veg,th_party', '', ''],
+['m023', '鶏肉と野菜のクリームシチュー', 'クリームシチュー', 'm', '昼夜', '洋', 380.0, 20.0, 21.0, 29.0, 3.5, 2.3, 'A,C,K,B群', 'カリウム,カルシウム', '', '良質なたんぱく質', 'chicken,veg,dairy,ca,th_xmas', '', ''],
+['m024', '肉汁あふれる羽根つき餃子', '焼き餃子', 'm', '昼夜', '中', 340.0, 14.0, 18.0, 32.0, 2.3, 1.8, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '疲労回復を助けるビタミンB1', 'pork,veg', '', ''],
+['m025', '彩り野菜の黒酢酢豚', '酢豚', 'm', '昼夜', '中', 390.0, 20.0, 18.0, 37.0, 3.0, 2.3, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,veg,eggsoy', '', ''],
+['m026', '豚バラとキャベツの回鍋肉', '回鍋肉', 'm', '昼夜', '中', 370.0, 16.0, 27.0, 16.0, 3.2, 2.5, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,veg,eggsoy,alc', '', ''],
+['m027', '脂ののった鯖の塩焼き', '鯖の塩焼き', 'm', '朝昼夜', '和', 250.0, 20.0, 19.0, 0.5, 0.0, 1.2, 'B群,D', '', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea', '', ''],
+['m028', '香ばし焼きししゃも', 'ししゃもの塩焼き', 'm', '朝昼', '和', 110.0, 12.0, 7.0, 0.5, 0.0, 0.9, 'B群,D', '', '', '良質なたんぱく質', 'sea', '', ''],
+['m029', '鰆の西京焼き', '鰆の西京焼き', 'm', '朝昼夜', '和', 190.0, 18.0, 9.0, 8.0, 0.3, 1.3, 'B群,D', '鉄,マグネシウム', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea,eggsoy,alc', '', ''],
+['m030', 'おろしポン酢の豆腐ステーキ', '豆腐ステーキ', 'm', '朝昼夜', '和', 180.0, 11.0, 11.0, 10.0, 2.0, 1.2, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '植物性たんぱく質', 'eggsoy,veg,th_party,th_xmas', '', ''],
+['m031', 'とろけるチーズオムレツ', 'チーズオムレツ', 'm', '朝昼', '洋', 270.0, 17.0, 22.0, 2.0, 0.0, 1.0, 'B群,A', 'カルシウム,鉄,マグネシウム', '', '植物性たんぱく質', 'eggsoy,dairy,ca', 'egg', ''],
+['m032', '厚切りハムステーキ', 'ハムステーキ', 'm', '朝昼', '洋', 180.0, 15.0, 13.0, 2.0, 0.0, 1.8, 'B群', '鉄,亜鉛', '', '疲労回復を助けるビタミンB1', 'pork,th_party,th_xmas', '', ''],
+['m033', 'ツナとポテトのチーズ焼き', 'ツナポテト焼き', 'm', '朝昼', '洋', 260.0, 15.0, 13.0, 23.0, 2.8, 1.0, 'A,C,K,B群,D', 'カリウム,カルシウム', '', '良質なたんぱく質', 'sea,veg,dairy,ca', '', ''],
+['m034', '海老とふんわり卵の炒め物', '海老卵炒め', 'm', '朝昼夜', '中', 220.0, 21.0, 14.0, 3.0, 0.3, 1.3, 'B群,D', '鉄,マグネシウム', '', '良質なたんぱく質', 'sea,eggsoy', 'egg', ''],
+['m035', '鶏そぼろの中華風蒸し卵', '中華風蒸し卵', 'm', '朝昼', '中', 160.0, 15.0, 9.0, 4.0, 0.2, 1.1, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '良質なたんぱく質', 'chicken,eggsoy,veg', 'egg', ''],
+['m036', '豚肉と青菜のオイスター炒め', '豚肉と青菜炒め', 'm', '朝昼夜', '中', 240.0, 19.0, 15.0, 8.0, 2.0, 1.5, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '疲労回復を助けるビタミンB1', 'pork,veg', '', ''],
+['m037', '香味ねぎだれの油淋鶏', '油淋鶏', 'm', '昼夜', '中', 420.0, 27.0, 27.0, 18.0, 0.8, 2.1, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '良質なたんぱく質', 'chicken,veg,eggsoy', '', ''],
+['m038', '鶏もも肉と大根の旨煮', '鶏大根', 'm', '昼夜', '和', 290.0, 23.0, 16.0, 14.0, 2.0, 1.8, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '良質なたんぱく質', 'chicken,veg,eggsoy,alc', '', ''],
+['m039', 'チーズ香るチキンピカタ', 'チキンピカタ', 'm', '昼夜', '洋', 310.0, 34.0, 17.0, 6.0, 0.3, 1.3, 'B群,A', 'カルシウム,鉄,マグネシウム', '', '良質なたんぱく質', 'chicken,eggsoy,dairy,ca', '', ''],
+['m040', '鶏肉と根菜の筑前煮', '筑前煮', 'm', '昼夜', '和', 280.0, 19.0, 10.0, 30.0, 5.0, 1.8, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '良質なたんぱく質', 'chicken,veg,eggsoy,alc,th_ny', '', ''],
+['m041', 'ガーリック牛ステーキ', '牛ステーキ', 'm', '昼夜', '洋', 400.0, 33.0, 28.0, 4.0, 0.3, 1.4, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '鉄分と亜鉛', 'beef,veg,th_party,th_xmas', '', ''],
+['m042', '濃厚デミグラスのビーフシチュー', 'ビーフシチュー', 'm', '昼夜', '洋', 460.0, 23.0, 29.0, 28.0, 4.0, 2.4, 'A,C,K,B群', 'カリウム,カルシウム,鉄,亜鉛', '', '鉄分と亜鉛', 'beef,veg,dairy,ca,th_xmas', '', ''],
+['m043', '牛肉と焼き豆腐のすき焼き', 'すき焼き', 'm', '昼夜', '和', 540.0, 31.0, 33.0, 31.0, 4.5, 3.2, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '鉄分と亜鉛', 'beef,eggsoy,veg,alc,th_party', '', ''],
+['m044', '牛肉とごぼうのしぐれ煮', '牛肉のしぐれ煮', 'm', '昼夜', '和', 310.0, 20.0, 17.0, 21.0, 3.5, 2.0, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '鉄分と亜鉛', 'beef,veg,eggsoy,alc', '', ''],
+['m045', '豚しゃぶのおろしポン酢', '豚しゃぶ', 'm', '昼夜', '和', 290.0, 22.0, 19.0, 8.0, 2.0, 1.5, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,veg,eggsoy', '', ''],
+['m046', '豚バラと茄子の味噌炒め', '豚茄子味噌炒め', 'm', '昼夜', '和', 390.0, 14.0, 30.0, 16.0, 3.0, 1.8, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,veg,eggsoy,alc', '', ''],
+['m047', 'とろとろ豚の角煮', '豚の角煮', 'm', '昼夜', '和', 460.0, 20.0, 36.0, 14.0, 0.0, 2.0, 'B群', '鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,eggsoy,alc', '', ''],
+['m048', 'ほくほく牛肉コロッケ', '牛肉コロッケ', 'm', '昼夜', '和', 330.0, 8.0, 19.0, 34.0, 2.5, 1.2, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '鉄分と亜鉛', 'beef,veg,eggsoy', '', ''],
+['m049', 'サクサク鯵フライ', 'アジフライ', 'm', '昼夜', '和', 300.0, 21.0, 18.0, 14.0, 0.8, 1.3, 'B群,D', '鉄,マグネシウム', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea,eggsoy', '', ''],
+['m050', '香ばし秋刀魚の塩焼き', '秋刀魚の塩焼き', 'm', '昼夜', '和', 290.0, 19.0, 24.0, 0.0, 0.0, 1.2, 'B群,D', '', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea', '', ''],
+['m051', '甘辛カレイの煮付け', 'カレイの煮付け', 'm', '昼夜', '和', 180.0, 23.0, 4.0, 12.0, 0.0, 1.8, 'B群,D', '鉄,マグネシウム', '', '良質なたんぱく質', 'sea,eggsoy,alc', '', ''],
+['m052', '彩りお刺身盛り合わせ', '刺身盛り合わせ', 'm', '昼夜', '和', 210.0, 29.0, 10.0, 1.0, 0.0, 1.0, 'B群,D', '鉄,マグネシウム', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea,eggsoy,th_party,th_ny', '', ''],
+['m053', '海老と季節野菜の天ぷら', '天ぷら盛り合わせ', 'm', '昼夜', '和', 380.0, 15.0, 24.0, 28.0, 3.0, 1.4, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '良質なたんぱく質', 'sea,veg,eggsoy,th_party,th_ny', '', ''],
+['m054', 'ふっくら鰻の蒲焼き', '鰻の蒲焼き', 'm', '昼夜', '和', 320.0, 21.0, 23.0, 8.0, 0.0, 1.6, 'B群,D', '鉄,マグネシウム', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea,eggsoy,alc,th_party', '', ''],
+['m055', '甘辛だれの鶏つくね', '鶏つくね', 'm', '昼夜', '和', 280.0, 23.0, 15.0, 14.0, 0.8, 1.7, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '良質なたんぱく質', 'chicken,eggsoy,veg,alc', '', ''],
+['m056', 'ピーマンの肉詰め', 'ピーマンの肉詰め', 'm', '昼夜', '洋', 320.0, 19.0, 23.0, 10.0, 2.5, 1.6, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '鉄分と亜鉛', 'beef,pork,veg,eggsoy', '', ''],
+['m057', '肉汁あふれるメンチカツ', 'メンチカツ', 'm', '昼夜', '洋', 390.0, 19.0, 27.0, 19.0, 1.2, 1.5, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '鉄分と亜鉛', 'beef,pork,veg,eggsoy', '', ''],
+['m058', 'ロールキャベツのトマト煮', 'ロールキャベツ', 'm', '昼夜', '洋', 280.0, 17.0, 17.0, 17.0, 3.5, 1.9, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '鉄分と亜鉛', 'beef,pork,veg', '', ''],
+['m059', 'きのこのポークソテー', 'ポークソテー', 'm', '昼夜', '洋', 350.0, 27.0, 25.0, 5.0, 2.0, 1.5, 'A,C,K,B群', 'カリウム,カルシウム,鉄,亜鉛', '', '疲労回復を助けるビタミンB1', 'pork,veg,dairy,ca', '', ''],
+['m060', 'ぷりぷり海老マヨ', '海老マヨ', 'm', '昼夜', '中', 340.0, 20.0, 24.0, 13.0, 0.5, 1.5, 'B群,D', '鉄,マグネシウム', '', '良質なたんぱく質', 'sea,eggsoy', '', ''],
+['m061', '彩り野菜の八宝菜', '八宝菜', 'm', '昼夜', '中', 280.0, 19.0, 16.0, 17.0, 4.0, 2.0, 'A,C,K,B群,D', 'カリウム,鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,sea,veg,eggsoy', '', ''],
+['m062', '肉汁たっぷり焼売', '肉焼売', 'm', '昼夜', '中', 290.0, 14.0, 17.0, 20.0, 1.2, 1.7, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '疲労回復を助けるビタミンB1', 'pork,veg', '', ''],
+['m063', 'パリパリ五目春巻き', '春巻き', 'm', '昼夜', '中', 310.0, 9.0, 20.0, 25.0, 2.0, 1.5, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '疲労回復を助けるビタミンB1', 'pork,veg', '', ''],
+['m064', 'しっとりローストビーフ', 'ローストビーフ', 'm', '昼夜', '洋', 260.0, 28.0, 15.0, 4.0, 0.3, 1.4, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '鉄分と亜鉛', 'beef,veg,th_party,th_xmas', '', ''],
+['m065', '鶏むね肉の梅しそ焼き', '鶏の梅しそ焼き', 'm', '昼夜', '和', 210.0, 30.0, 7.0, 6.0, 0.5, 1.5, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '良質なたんぱく質', 'chicken,fruit,veg,eggsoy', '', ''],
+['m066', '鮭と野菜のちゃんちゃん焼き', '鮭のちゃんちゃん焼き', 'm', '昼夜', '和', 320.0, 23.0, 20.0, 14.0, 3.5, 1.8, 'A,C,K,B群,D', 'カリウム,カルシウム,鉄,マグネシウム', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea,veg,dairy,eggsoy,alc,ca', '', ''],
+['m067', 'ふっくら鰤の塩焼き', 'ぶりの塩焼き', 'm', '朝昼夜', '和', 240.0, 21.0, 17.0, 0.0, 0.0, 1.2, 'B群,D', '', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea,th_ny', '', ''],
+['m068', '銀鱈の西京焼き', '銀鱈の西京焼き', 'm', '朝昼夜', '和', 260.0, 15.0, 19.0, 8.0, 0.0, 1.4, 'B群,D', '鉄,マグネシウム', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea,eggsoy,alc', '', ''],
+['m069', '鮭のバター醤油焼き', '鮭のバター醤油焼き', 'm', '昼夜', '和', 240.0, 22.0, 16.0, 3.0, 0.0, 1.3, 'B群,D,A', 'カルシウム,鉄,マグネシウム', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea,dairy,eggsoy,ca', '', ''],
+['m070', 'さっぱり鯵の南蛮漬け', '鯵の南蛮漬け', 'm', '昼夜', '和', 260.0, 18.0, 13.0, 20.0, 2.0, 1.8, 'A,C,K,B群,D', 'カリウム', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea,veg', '', ''],
+['m071', '香ばし鯖の竜田揚げ', '鯖の竜田揚げ', 'm', '昼夜', '和', 330.0, 20.0, 22.0, 13.0, 0.5, 1.4, 'B群,D', '鉄,マグネシウム', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea,eggsoy,alc', '', ''],
+['m072', 'ほろほろぶり大根', 'ぶり大根', 'm', '昼夜', '和', 290.0, 20.0, 16.0, 17.0, 2.0, 2.0, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', 'DHA,EPA', 'DHA・EPAとビタミンD', 'sea,veg,eggsoy,alc,th_ny', '', ''],
+['m073', '旨味たっぷりイカと里芋の煮物', 'イカと里芋の煮物', 'm', '昼夜', '和', 190.0, 15.0, 2.0, 28.0, 3.0, 1.8, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '良質なたんぱく質', 'sea,veg,eggsoy,alc', '', ''],
+['m074', 'サクサク白身魚フライ', '白身魚フライ', 'm', '昼夜', '和', 320.0, 19.0, 19.0, 19.0, 1.0, 1.4, 'B群,D', '鉄,マグネシウム', '', '良質なたんぱく質', 'sea,eggsoy,th_ill', '', ''],
+['m075', '鶏肉と卵のさっぱり煮', '鶏肉と卵のさっぱり煮', 'm', '昼夜', '和', 340.0, 28.0, 20.0, 11.0, 0.5, 2.0, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '良質なたんぱく質', 'chicken,eggsoy,veg', 'egg', ''],
+['m076', '香ばし鶏もも肉の塩焼き', '鶏もも肉の塩焼き', 'm', '朝昼夜', '和', 290.0, 25.0, 21.0, 0.0, 0.0, 1.2, 'B群', '', '', '良質なたんぱく質', 'chicken', '', ''],
+['m077', 'サクサク鶏むね肉のチキンカツ', 'チキンカツ', 'm', '昼夜', '和', 390.0, 30.0, 21.0, 21.0, 1.0, 1.5, 'B群', '鉄,マグネシウム', '', '良質なたんぱく質', 'chicken,eggsoy', '', ''],
+['m078', '大葉とチーズのささみフライ', 'ささみフライ', 'm', '昼夜', '和', 340.0, 27.0, 19.0, 15.0, 1.0, 1.4, 'A,C,K,B群', 'カリウム,カルシウム,鉄,マグネシウム', '', '良質なたんぱく質', 'chicken,eggsoy,dairy,veg,ca', '', ''],
+['m079', 'しっとり蒸し鶏のごまだれ', '蒸し鶏のごまだれ', 'm', '昼夜', '和', 260.0, 27.0, 13.0, 10.0, 1.0, 1.4, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '良質なたんぱく質', 'chicken,eggsoy,veg', '', ''],
+['m080', '豚バラと大根の甘辛煮', '豚バラ大根', 'm', '昼夜', '和', 380.0, 14.0, 28.0, 19.0, 2.0, 2.0, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,veg,eggsoy,alc', '', ''],
+['m081', '豚肉と野菜の味噌炒め', '豚肉と野菜の味噌炒め', 'm', '昼夜', '和', 330.0, 19.0, 21.0, 17.0, 3.0, 2.0, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,veg,eggsoy', '', ''],
+['m082', 'チーズ入り豚ロースのミルフィーユカツ', 'ミルフィーユカツ', 'm', '昼夜', '和', 520.0, 28.0, 35.0, 23.0, 1.0, 1.8, 'B群,A', 'カルシウム,鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,eggsoy,dairy,ca', '', ''],
+['m083', '彩り野菜の豚肉巻き', '野菜の豚肉巻き', 'm', '昼夜', '和', 310.0, 19.0, 20.0, 14.0, 3.0, 1.6, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,veg,eggsoy,alc', '', ''],
+['m084', '豚バラと白菜の重ね蒸し', '豚バラと白菜の重ね蒸し', 'm', '昼夜', '和', 330.0, 15.0, 27.0, 8.0, 2.0, 1.3, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '疲労回復を助けるビタミンB1', 'pork,veg', '', ''],
+['m085', '牛肉と玉ねぎの甘辛炒め', '牛肉と玉ねぎの甘辛炒め', 'm', '昼夜', '和', 340.0, 20.0, 22.0, 15.0, 2.0, 1.8, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '鉄分と亜鉛', 'beef,veg,eggsoy,alc', '', ''],
+['m086', '牛肉と豆腐の肉豆腐', '肉豆腐', 'm', '昼夜', '和', 310.0, 23.0, 17.0, 17.0, 2.0, 2.0, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '鉄分と亜鉛', 'beef,eggsoy,veg,alc', '', ''],
+['m087', '牛肉と舞茸のバター醤油炒め', '牛肉と舞茸のバター醤油炒め', 'm', '昼夜', '和', 330.0, 22.0, 24.0, 6.0, 2.0, 1.5, 'A,C,K,B群', 'カリウム,カルシウム,鉄,亜鉛,マグネシウム', '', '鉄分と亜鉛', 'beef,veg,dairy,eggsoy,ca', '', ''],
+['m088', '特製デミグラスハンバーグ', 'デミグラスハンバーグ', 'm', '昼夜', '洋', 370.0, 22.0, 24.0, 17.0, 1.5, 1.8, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '鉄分と亜鉛', 'beef,pork,eggsoy,veg', '', ''],
+['m089', 'とろけるチーズハンバーグ', 'チーズハンバーグ', 'm', '昼夜', '洋', 410.0, 25.0, 29.0, 13.0, 1.0, 1.8, 'A,C,K,B群', 'カリウム,カルシウム,鉄,亜鉛,マグネシウム', '', '鉄分と亜鉛', 'beef,pork,eggsoy,dairy,veg,ca,th_party', '', ''],
+['m090', 'じっくり焼いたローストチキン', 'ローストチキン', 'm', '昼夜', '洋', 330.0, 28.0, 23.0, 3.0, 0.0, 1.3, 'B群', '', '', '良質なたんぱく質', 'chicken,th_party,th_xmas', '', ''],
+['m091', '鶏もも肉のトマト煮込み', 'チキンのトマト煮', 'm', '昼夜', '洋', 340.0, 26.0, 20.0, 15.0, 3.0, 1.7, 'A,C,K,B群', 'カリウム', '', '良質なたんぱく質', 'chicken,veg', '', ''],
+['m092', 'ハーブ香るチキンのオーブン焼き', 'ハーブチキン', 'm', '昼夜', '洋', 300.0, 26.0, 21.0, 2.0, 0.5, 1.2, 'B群', '', '', '良質なたんぱく質', 'chicken,th_xmas', '', ''],
+['m093', '豚ロースのガーリックバター焼き', '豚ロースのガーリックバター焼き', 'm', '昼夜', '洋', 380.0, 24.0, 29.0, 5.0, 0.5, 1.4, 'A,C,K,B群', 'カリウム,カルシウム,鉄,亜鉛', '', '疲労回復を助けるビタミンB1', 'pork,dairy,veg,ca', '', ''],
+['m094', '白身魚のレモンバタームニエル', '白身魚のムニエル', 'm', '昼夜', '洋', 240.0, 22.0, 14.0, 7.0, 0.5, 1.2, 'C,B群,D,A', 'カリウム,カルシウム', '', '良質なたんぱく質', 'sea,dairy,fruit,ca,th_ill', '', ''],
+['m095', 'じゃがいもと挽肉のスパニッシュオムレツ', 'スパニッシュオムレツ', 'm', '朝昼夜', '洋', 300.0, 16.0, 20.0, 15.0, 2.0, 1.2, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '鉄分と亜鉛', 'eggsoy,beef,pork,veg', 'egg', ''],
+['m096', '甘辛とろとろ麻婆茄子', '麻婆茄子', 'm', '昼夜', '中', 310.0, 13.0, 22.0, 17.0, 4.0, 2.0, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,veg,eggsoy', '', ''],
+['m097', '旨辛麻婆春雨', '麻婆春雨', 'm', '昼夜', '中', 320.0, 13.0, 15.0, 34.0, 2.0, 2.1, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,veg,eggsoy', '', ''],
+['m098', '鶏肉とカシューナッツの炒め物', '鶏肉とカシューナッツの炒め物', 'm', '昼夜', '中', 370.0, 23.0, 24.0, 15.0, 3.0, 1.7, 'A,C,K,B群', 'カリウム', '', '良質なたんぱく質', 'chicken,veg', '', ''],
+['m099', '豚肉ときくらげの卵炒め', '豚肉ときくらげの卵炒め', 'm', '昼夜', '中', 310.0, 19.0, 23.0, 7.0, 3.0, 1.6, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'pork,eggsoy,veg', 'egg', ''],
+['m100', 'ふんわり蟹玉の甘酢あんかけ', '蟹玉', 'm', '昼夜', '中', 260.0, 15.0, 16.0, 15.0, 1.0, 1.8, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '良質なたんぱく質', 'eggsoy,sea,veg', 'egg', ''],
+['m101', '甘辛牛肉のプルコギ', 'プルコギ', 'm', '昼夜', '共通', 360.0, 22.0, 23.0, 17.0, 3.0, 1.9, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '鉄分と亜鉛', 'beef,veg,eggsoy', '', ''],
+['m102', 'とろけるチーズタッカルビ', 'チーズタッカルビ', 'm', '昼夜', '共通', 450.0, 29.0, 27.0, 22.0, 3.0, 2.4, 'A,C,K,B群', 'カリウム,カルシウム', '', '良質なたんぱく質', 'chicken,veg,dairy,ca,th_party', '', ''],
+['m103', '甘辛ヤンニョムチキン', 'ヤンニョムチキン', 'm', '昼夜', '共通', 420.0, 26.0, 24.0, 26.0, 1.0, 2.0, 'A,C,K,B群', 'カリウム', '', '良質なたんぱく質', 'chicken,veg,th_party', '', ''],
+['m104', '豚バラ肉のサムギョプサル', 'サムギョプサル', 'm', '昼夜', '共通', 470.0, 20.0, 40.0, 8.0, 2.0, 1.5, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '疲労回復を助けるビタミンB1', 'pork,veg,th_party', '', ''],
+['m105', 'ふんわり豆腐ハンバーグ', '豆腐ハンバーグ', 'm', '昼夜', '和', 240.0, 17.0, 14.0, 12.0, 2.0, 1.4, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '良質なたんぱく質', 'eggsoy,chicken,veg', '', ''],
+['m106', '厚揚げの甘辛そぼろあんかけ', '厚揚げのそぼろあん', 'm', '昼夜', '和', 280.0, 18.0, 19.0, 10.0, 2.0, 1.5, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '疲労回復を助けるビタミンB1', 'eggsoy,pork,veg,alc', '', ''],
+['r001', '炊きたての白米', '白米', 'r', '朝昼夜', '共通', 270.0, 4.0, 0.5, 59.0, 0.5, 0.0, '', '', '', '', '', 'rice', ''],
+['r002', '炊きたての十五穀米', '十五穀米', 'r', '朝昼夜', '和', 270.0, 5.0, 1.5, 57.0, 2.0, 0.0, '', '', '', '', '', 'rice', ''],
+['r003', '塩むすびと梅おにぎり', '塩むすびと梅おにぎり', 'r', '朝昼', '和', 270.0, 4.0, 0.5, 60.0, 0.6, 1.5, 'C', 'カリウム', '', '', 'fruit', 'rice', ''],
+['r004', 'こんがり焼いたバタートースト', 'バタートースト', 'r', '朝', '洋', 230.0, 5.0, 10.0, 30.0, 2.0, 0.8, 'A,B群', 'カルシウム', '', '', 'dairy,ca', 'bread', ''],
+['r005', 'サクサクのクロワッサン', 'クロワッサン', 'r', '朝', '洋', 180.0, 3.5, 10.0, 19.0, 0.8, 0.5, 'B群,A', 'カルシウム,鉄,マグネシウム', '', '', 'eggsoy,dairy,ca', 'bread', ''],
+['r006', '香ばしいバゲット', 'バゲット', 'r', '昼夜', '洋', 170.0, 5.5, 1.0, 35.0, 1.5, 0.9, '', '', '', '', 'th_xmas', 'bread', ''],
+['r007', '炊きたての玄米', '玄米', 'r', '昼夜', '和', 260.0, 4.5, 1.5, 55.0, 2.5, 0.0, '', '', '', '', '', 'rice', ''],
+['r008', 'とろとろの鶏がゆ', '鶏がゆ', 'r', '朝', '中', 200.0, 10.0, 3.0, 33.0, 0.5, 1.2, 'B群', '', '', '', 'chicken,th_ill', 'rice', ''],
+['r009', '鶏肉ときのこの炊き込みご飯', '炊き込みご飯', 'r', '昼夜', '和', 320.0, 10.0, 5.0, 59.0, 2.5, 1.6, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'chicken,veg,eggsoy,alc', 'rice', ''],
+['r010', '焼き鮭の出汁茶漬け', '鮭茶漬け', 'r', '朝昼夜', '和', 310.0, 14.0, 5.0, 52.0, 1.0, 1.8, 'A,C,K,B群,D', 'カリウム', '', '', 'sea,veg', 'rice', ''],
+['r011', 'ふわとろ親子丼', '親子丼', 'r', '昼夜', '和', 620.0, 30.0, 16.0, 89.0, 2.5, 3.0, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'chicken,eggsoy,veg,alc', 'rice', ''],
+['r012', 'つゆだく牛丼', '牛丼', 'r', '昼夜', '和', 690.0, 25.0, 25.0, 91.0, 3.0, 2.8, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'beef,veg,eggsoy,alc', 'rice', ''],
+['r013', 'お出汁香るきつねうどん', 'きつねうどん', 'r', '昼夜', '和', 430.0, 14.0, 10.0, 71.0, 3.5, 4.5, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'eggsoy,sea,veg,alc', 'rice', ''],
+['r014', '喫茶店のナポリタン', 'ナポリタン', 'r', '昼夜', '洋', 650.0, 20.0, 23.0, 91.0, 5.0, 3.2, 'A,C,K,B群', 'カリウム,カルシウム,鉄,亜鉛', '', '', 'pork,veg,dairy,ca', 'rice', ''],
+['r015', 'ふわとろケチャップオムライス', 'オムライス', 'r', '昼夜', '洋', 650.0, 20.0, 25.0, 85.0, 2.0, 2.8, 'A,C,K,B群', 'カリウム,カルシウム,鉄,マグネシウム', '', '', 'chicken,eggsoy,veg,dairy,ca', 'rice', ''],
+['r016', '飴色玉ねぎのビーフカレー', 'ビーフカレー', 'r', '昼夜', '洋', 780.0, 23.0, 28.0, 110.0, 5.5, 3.5, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '', 'beef,veg', 'rice', ''],
+['r017', '焼豚と卵の黄金炒飯', '炒飯', 'r', '昼夜', '中', 610.0, 21.0, 22.0, 82.0, 2.2, 2.5, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,eggsoy,veg', 'rice', ''],
+['r018', '蜂蜜バターパンケーキ', 'パンケーキ', 'r', '朝昼', '洋', 420.0, 10.0, 15.0, 62.0, 1.5, 1.0, 'B群,A', 'カルシウム,鉄,マグネシウム', '', '', 'eggsoy,dairy,ca', 'bread', ''],
+['r019', '昔ながらの醤油ラーメン', '醤油ラーメン', 'r', '昼夜', '中', 510.0, 24.0, 15.0, 71.0, 3.5, 6.0, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,eggsoy,veg', 'rice', ''],
+['r020', 'ふわとろ蟹玉の天津飯', '天津飯', 'r', '昼夜', '中', 650.0, 22.0, 20.0, 96.0, 2.0, 3.0, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'sea,eggsoy,veg', 'rice', ''],
+['r021', '八宝菜の具だくさん中華丼', '中華丼', 'r', '昼夜', '中', 610.0, 22.0, 16.0, 96.0, 4.5, 3.0, 'A,C,K,B群,D', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,sea,veg,eggsoy', 'rice', ''],
+['r022', '五目あんかけ焼きそば', 'あんかけ焼きそば', 'r', '昼夜', '中', 660.0, 24.0, 24.0, 89.0, 5.0, 4.0, 'A,C,K,B群,D', 'カリウム,鉄,亜鉛', '', '', 'pork,sea,veg', 'rice', ''],
+['r023', '半熟卵の豚ロースカツ丼', 'カツ丼', 'r', '昼夜', '和', 850.0, 34.0, 32.0, 108.0, 3.0, 3.2, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,eggsoy,veg,alc', 'rice', ''],
+['r024', '彩り海鮮丼', '海鮮丼', 'r', '昼夜', '和', 560.0, 32.0, 10.0, 86.0, 2.0, 2.3, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'sea,veg,eggsoy,th_party', 'rice', ''],
+['r025', 'お出汁香るカレーうどん', 'カレーうどん', 'r', '昼夜', '和', 560.0, 19.0, 16.0, 88.0, 4.5, 5.0, 'A,C,K,B群,D', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,veg,sea,eggsoy', 'rice', ''],
+['r026', '粗挽き牛肉のミートソースパスタ', 'ミートソースパスタ', 'r', '昼夜', '洋', 680.0, 27.0, 23.0, 94.0, 6.0, 2.8, 'A,C,K,B群', 'カリウム,カルシウム,鉄,亜鉛', '', '', 'beef,veg,dairy,ca', 'rice', ''],
+['r027', '厚切りベーコンのカルボナーラ', 'カルボナーラパスタ', 'r', '昼夜', '洋', 790.0, 27.0, 39.0, 84.0, 4.0, 2.7, 'B群,A', 'カルシウム,鉄,亜鉛,マグネシウム', '', '', 'pork,eggsoy,dairy,ca', 'rice', ''],
+['r028', '豚肉とキャベツのソース焼きそば', 'ソース焼きそば', 'r', '昼夜', '和', 590.0, 20.0, 22.0, 80.0, 4.0, 3.4, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '', 'pork,veg', 'rice', ''],
+['r029', 'ふわとろ卵かけご飯', '卵かけご飯', 'r', '朝昼', '和', 350.0, 11.0, 6.0, 63.0, 2.0, 1.1, 'B群', '鉄,マグネシウム', '', '', 'eggsoy', 'rice', ''],
+['r030', '香ばし醤油の焼きおにぎり', '焼きおにぎり', 'r', '朝昼夜', '和', 320.0, 6.0, 2.0, 70.0, 2.0, 1.5, 'B群', '鉄,マグネシウム', '', '', 'eggsoy', 'rice', ''],
+['r031', '甘辛お揚げのいなり寿司', 'いなり寿司', 'r', '朝昼夜', '和', 360.0, 10.0, 9.0, 60.0, 2.0, 1.8, 'B群', '鉄,マグネシウム', '', '', 'eggsoy,alc', 'rice', ''],
+['r032', '彩りちらし寿司', 'ちらし寿司', 'r', '昼夜', '和', 520.0, 22.0, 11.0, 85.0, 3.0, 2.5, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'sea,eggsoy,veg,th_party,th_ny', 'rice', ''],
+['r033', 'サクサク海老天丼', '海老天丼', 'r', '昼夜', '和', 710.0, 23.0, 22.0, 105.0, 3.0, 3.2, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'sea,eggsoy,veg,alc,th_ny', 'rice', ''],
+['r034', '温玉鶏そぼろ丼', 'そぼろ丼', 'r', '昼夜', '和', 620.0, 29.0, 19.0, 83.0, 3.0, 2.4, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'chicken,eggsoy,veg,alc', 'rice', ''],
+['r035', '香ばし鰻の蒲焼き丼', '鰻丼', 'r', '昼夜', '和', 650.0, 25.0, 22.0, 87.0, 2.5, 2.2, 'B群,D', '鉄,マグネシウム', '', '', 'sea,eggsoy,alc,th_party', 'rice', ''],
+['r036', 'サクサク海老天そば', '天ぷらそば', 'r', '昼夜', '和', 540.0, 22.0, 15.0, 82.0, 5.0, 4.6, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'sea,eggsoy,veg,alc,th_party,th_ny', 'rice', ''],
+['r037', '香り豊かなざるそば', 'ざるそば', 'r', '昼夜', '和', 350.0, 14.0, 2.0, 70.0, 4.0, 2.3, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'sea,eggsoy,veg,alc', 'rice', ''],
+['r038', '薬味たっぷり冷やしそうめん', 'そうめん', 'r', '昼夜', '和', 380.0, 12.0, 2.0, 78.0, 3.0, 2.6, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'sea,eggsoy,veg,alc', 'rice', ''],
+['r039', 'ふんわりフレンチトースト', 'フレンチトースト', 'r', '朝昼', '洋', 390.0, 12.0, 16.0, 50.0, 2.0, 0.9, 'B群,A', 'カルシウム,鉄,マグネシウム', '', '', 'eggsoy,dairy,ca', 'bread', ''],
+['r040', '喫茶店のたまごサンド', 'たまごサンド', 'r', '朝昼', '洋', 420.0, 15.0, 24.0, 36.0, 2.0, 1.7, 'B群,A', 'カルシウム,鉄,マグネシウム', '', '', 'eggsoy,dairy,ca', 'bread', ''],
+['r041', 'ハムチーズサンド', 'ハムチーズサンド', 'r', '朝昼', '洋', 380.0, 18.0, 19.0, 35.0, 2.0, 2.2, 'A,C,K,B群', 'カリウム,カルシウム,鉄,亜鉛', '', '', 'pork,dairy,veg,ca', 'bread', ''],
+['r042', 'とろけるピザトースト', 'ピザトースト', 'r', '朝昼', '洋', 350.0, 15.0, 17.0, 35.0, 3.0, 1.8, 'A,C,K,B群', 'カリウム,カルシウム,鉄,亜鉛', '', '', 'pork,dairy,veg,ca,th_party,th_xmas', 'bread', ''],
+['r043', '濃厚明太子クリームパスタ', '明太子パスタ', 'r', '昼夜', '洋', 680.0, 22.0, 27.0, 88.0, 4.0, 3.2, 'B群,D,A', 'カルシウム', '', '', 'sea,dairy,ca', 'rice', ''],
+['r044', 'にんにく香るペペロンチーノ', 'ペペロンチーノパスタ', 'r', '昼夜', '洋', 540.0, 15.0, 20.0, 75.0, 4.0, 2.0, 'A,C,K', 'カリウム', '', '', 'veg', 'rice', ''],
+['r045', '海老のクリームドリア', '海老ドリア', 'r', '昼夜', '洋', 610.0, 23.0, 25.0, 76.0, 3.0, 2.3, 'A,C,K,B群,D', 'カリウム,カルシウム', '', '', 'sea,dairy,veg,ca,th_xmas', 'rice', ''],
+['r046', '濃厚味噌ラーメン', '味噌ラーメン', 'r', '昼夜', '中', 650.0, 26.0, 23.0, 87.0, 5.0, 6.0, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,eggsoy,veg', 'rice', ''],
+['r047', 'コク旨豚骨ラーメン', '豚骨ラーメン', 'r', '昼夜', '中', 660.0, 27.0, 29.0, 73.0, 3.0, 5.8, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,eggsoy,veg', 'rice', ''],
+['r048', '彩り冷やし中華', '冷やし中華', 'r', '昼夜', '中', 550.0, 22.0, 15.0, 83.0, 4.0, 3.5, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,eggsoy,veg', 'rice', ''],
+['r049', '梅と三つ葉の雑炊', '梅雑炊', 'r', '朝昼夜', '和', 260.0, 6.0, 2.0, 54.0, 2.0, 1.6, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'fruit,sea,veg,eggsoy,th_ill', 'rice', ''],
+['r050', 'ふんわり卵雑炊', '卵雑炊', 'r', '朝昼夜', '和', 310.0, 11.0, 6.0, 53.0, 2.0, 1.5, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'eggsoy,sea,veg,th_ill', 'rice', ''],
+['r051', 'とろとろ白がゆ', '白がゆ', 'r', '朝昼夜', '和', 160.0, 3.0, 0.3, 36.0, 0.8, 0.2, '', '', '', '', 'th_ill', 'rice', ''],
+['r119', 'ふんわり卵がゆ', '卵がゆ', 'r', '朝昼夜', '和', 190.0, 8.0, 5.0, 27.0, 0.3, 0.9, 'B群', '鉄', '', '', 'eggsoy,th_ill', 'rice', ''],
+['r120', '梅しそがゆ', '梅がゆ', 'r', '朝昼夜', '和', 130.0, 2.5, 0.4, 29.0, 0.5, 1.2, '', 'カリウム', '', '', 'th_ill', 'rice', ''],
+['r052', '鶏肉の味噌煮込みうどん', '味噌煮込みうどん', 'r', '昼夜', '和', 590.0, 29.0, 15.0, 85.0, 5.0, 5.0, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'chicken,eggsoy,veg,sea', 'rice', ''],
+['r053', '半熟卵のエッグベネディクト', 'エッグベネディクト', 'r', '朝昼', '洋', 520.0, 20.0, 33.0, 36.0, 2.0, 2.1, 'B群,A', 'カルシウム,鉄,亜鉛,マグネシウム', '', '', 'eggsoy,pork,dairy,ca', 'bread', ''],
+['r054', 'こんがりツナチーズホットサンド', 'ツナホットサンド', 'r', '朝昼', '洋', 440.0, 23.0, 23.0, 36.0, 2.0, 1.8, 'B群,D,A', 'カルシウム,鉄,マグネシウム', '', '', 'sea,dairy,eggsoy,ca', 'bread', ''],
+['r055', '彩り手巻き寿司', '手巻き寿司', 'r', '昼夜', '和', 650.0, 31.0, 17.0, 94.0, 4.0, 2.8, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'sea,eggsoy,veg,th_party,th_ny', 'rice', ''],
+['r056', '鰹出汁の具だくさんおでん', 'おでん', 'r', '昼夜', '和', 420.0, 25.0, 17.0, 42.0, 4.5, 4.0, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'sea,eggsoy,veg,alc', 'rice', ''],
+['r057', '鶏肉と白菜の水炊き鍋', '水炊き鍋', 'r', '昼夜', '和', 430.0, 35.0, 22.0, 24.0, 5.0, 2.5, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'chicken,eggsoy,veg', 'rice', ''],
+['r058', '海鮮と野菜の寄せ鍋', '寄せ鍋', 'r', '昼夜', '和', 380.0, 35.0, 12.0, 32.0, 5.0, 3.0, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'sea,eggsoy,veg,alc', 'rice', ''],
+['r059', '昆布出汁の湯豆腐鍋', '湯豆腐鍋', 'r', '昼夜', '和', 260.0, 19.0, 13.0, 19.0, 5.0, 2.0, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'eggsoy,veg,th_ill,th_ny', 'rice', ''],
+['r060', '豚バラと白菜のミルフィーユ鍋', 'ミルフィーユ鍋', 'r', '昼夜', '和', 490.0, 22.0, 36.0, 21.0, 5.0, 2.4, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,veg,eggsoy', 'rice', ''],
+['r061', '濃厚ごま豆乳鍋', '豆乳鍋', 'r', '昼夜', '和', 480.0, 29.0, 29.0, 28.0, 5.0, 3.0, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,eggsoy,veg', 'rice', ''],
+['r062', '旨辛豚キムチ鍋', 'キムチ鍋', 'r', '昼夜', '共通', 490.0, 28.0, 31.0, 25.0, 6.0, 4.0, 'A,C,K,B群,D', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,eggsoy,veg,sea', 'rice', ''],
+['r063', '牛もつとニラの醤油鍋', 'もつ鍋', 'r', '昼夜', '和', 480.0, 23.0, 33.0, 23.0, 6.0, 3.3, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'beef,veg,eggsoy', 'rice', ''],
+['r064', '鶏団子の塩ちゃんこ鍋', 'ちゃんこ鍋', 'r', '昼夜', '和', 440.0, 31.0, 22.0, 30.0, 6.0, 3.0, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'chicken,eggsoy,veg', 'rice', ''],
+['r065', '濃厚チーズのマルゲリータピザ', 'マルゲリータピザ', 'r', '昼夜', '洋', 650.0, 26.0, 25.0, 80.0, 4.0, 2.7, 'A,C,K,B群', 'カリウム,カルシウム', '', '', 'dairy,veg,ca,th_party,th_xmas', 'rice', ''],
+['r066', 'ベーコンと彩り野菜のミックスピザ', 'ミックスピザ', 'r', '昼夜', '洋', 720.0, 30.0, 31.0, 80.0, 5.0, 3.3, 'A,C,K,B群', 'カリウム,カルシウム,鉄,亜鉛', '', '', 'pork,dairy,veg,ca,th_party,th_xmas', 'rice', ''],
+['r067', '甘辛チキンの照り焼きピザ', '照り焼きチキンピザ', 'r', '昼夜', '洋', 760.0, 32.0, 33.0, 84.0, 4.0, 3.3, 'A,C,K,B群', 'カリウム,カルシウム,鉄,マグネシウム', '', '', 'chicken,dairy,veg,eggsoy,alc,ca,th_party,th_xmas', 'rice', ''],
+['r068', '四種チーズのクワトロピザ', 'チーズピザ', 'r', '昼夜', '洋', 800.0, 34.0, 38.0, 80.0, 3.0, 3.4, 'A,B群', 'カルシウム', '', '', 'dairy,ca,th_party,th_xmas', 'rice', ''],
+['r069', '海老とチキンのマカロニグラタン', 'マカロニグラタン', 'r', '昼夜', '洋', 590.0, 27.0, 28.0, 57.0, 3.0, 2.5, 'A,C,K,B群,D', 'カリウム,カルシウム', '', '', 'sea,chicken,dairy,veg,ca,th_xmas', 'rice', ''],
+['r070', '完熟トマトの冷製パスタ', '冷製トマトパスタ', 'r', '昼夜', '洋', 530.0, 15.0, 18.0, 81.0, 5.0, 2.0, 'A,C,K', 'カリウム', '', '', 'veg', 'rice', ''],
+['r071', '焼き鯵と胡瓜の冷や汁ご飯', '冷や汁ご飯', 'r', '朝昼夜', '和', 410.0, 18.0, 9.0, 65.0, 3.0, 2.3, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'sea,eggsoy,veg', 'rice', ''],
+['r072', '肉厚ビーフチーズバーガー', 'チーズバーガー', 'r', '昼夜', '洋', 610.0, 29.0, 34.0, 48.0, 3.0, 2.6, 'A,C,K,B群', 'カリウム,カルシウム,鉄,亜鉛,マグネシウム', '', '', 'beef,dairy,veg,eggsoy,ca', 'bread', ''],
+['r073', '粗挽きソーセージのホットドッグ', 'ホットドッグ', 'r', '朝昼夜', '洋', 390.0, 15.0, 22.0, 34.0, 2.0, 2.1, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '', 'pork,veg', 'bread', ''],
+['r074', '濃厚デミグラスのハヤシライス', 'ハヤシライス', 'r', '昼夜', '洋', 720.0, 21.0, 24.0, 106.0, 4.0, 3.2, 'A,C,K,B群', 'カリウム,カルシウム,鉄,亜鉛', '', '', 'beef,veg,dairy,ca', 'rice', ''],
+['r075', 'ごま香る担々麺', '担々麺', 'r', '昼夜', '中', 740.0, 28.0, 34.0, 80.0, 5.0, 5.8, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,veg,eggsoy', 'rice', ''],
+['r076', 'ふっくら豚肉まん', '肉まん', 'r', '朝昼夜', '中', 280.0, 10.0, 10.0, 38.0, 2.0, 1.3, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '', 'pork,veg', 'rice', ''],
+['r077', 'ふんわり豚玉お好み焼き', 'お好み焼き', 'r', '昼夜', '和', 580.0, 23.0, 28.0, 61.0, 4.5, 3.4, 'A,C,K,B群,D', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,eggsoy,veg,sea', 'rice', ''],
+['r078', '外カリとろとろたこ焼き', 'たこ焼き', 'r', '昼夜', '和', 360.0, 13.0, 17.0, 40.0, 1.7, 2.5, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'sea,eggsoy,veg,th_party', 'rice', ''],
+['r079', 'ほろほろチキンカレー', 'チキンカレー', 'r', '昼夜', '洋', 690.0, 25.0, 21.0, 100.0, 5.0, 3.1, 'A,C,K,B群', 'カリウム', '', '', 'chicken,veg', 'rice', ''],
+['r080', 'お手軽カップラーメン', 'カップラーメン', 'r', '昼夜', '中', 350.0, 9.0, 15.0, 45.0, 2.0, 4.8, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,eggsoy,veg', 'rice', ''],
+['r081', 'わかめご飯', 'わかめご飯', 'r', '朝昼夜', '和', 280.0, 5.0, 0.8, 60.0, 1.3, 0.8, '', '', '', '', '', 'rice', ''],
+['r082', '梅しらすご飯', '梅しらすご飯', 'r', '朝昼夜', '和', 300.0, 9.0, 1.0, 62.0, 1.0, 1.5, 'C,B群,D', 'カリウム', '', '', 'sea,fruit', 'rice', ''],
+['r083', '鮭おにぎり', '鮭おにぎり', 'r', '朝昼', '和', 200.0, 6.0, 2.0, 40.0, 0.6, 0.9, 'B群,D', '', '', '', 'sea', 'rice', ''],
+['r084', 'ツナマヨおにぎり', 'ツナマヨおにぎり', 'r', '朝昼', '和', 230.0, 5.0, 8.0, 36.0, 0.5, 0.9, 'B群,D', '鉄,マグネシウム', '', '', 'sea,eggsoy', 'rice', ''],
+['r085', 'ガーリックライス', 'ガーリックライス', 'r', '昼夜', '洋', 350.0, 5.0, 10.0, 61.0, 1.0, 1.0, 'A,C,K,B群', 'カリウム,カルシウム', '', '', 'veg,dairy,ca,th_xmas', 'rice', ''],
+['r086', 'ふんわりロールパン', 'ロールパン', 'r', '朝昼', '洋', 190.0, 6.0, 5.0, 31.0, 1.5, 0.7, 'B群,A', 'カルシウム,鉄,マグネシウム', '', '', 'eggsoy,dairy,ca', 'bread', ''],
+['r087', '自家製食パン', '食パン', 'r', '朝昼', '洋', 170.0, 6.0, 3.0, 30.0, 2.0, 0.7, 'A,B群', 'カルシウム', '', '', 'dairy,ca', 'bread', ''],
+['r088', '甘辛豚バラ丼', '豚バラ丼', 'r', '昼夜', '和', 730.0, 22.0, 32.0, 90.0, 2.5, 2.5, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,veg,eggsoy,alc', 'rice', ''],
+['r089', '温玉照り焼きチキン丼', '照り焼きチキン丼', 'r', '昼夜', '和', 690.0, 33.0, 23.0, 88.0, 2.0, 2.5, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'chicken,eggsoy,veg,alc', 'rice', ''],
+['r090', 'まぐろの漬け丼', 'まぐろ漬け丼', 'r', '昼夜', '和', 550.0, 31.0, 6.0, 92.0, 2.0, 2.2, 'B群,D', '鉄,マグネシウム', '', '', 'sea,eggsoy,alc', 'rice', ''],
+['r091', 'ねぎとろ丼', 'ねぎとろ丼', 'r', '昼夜', '和', 610.0, 25.0, 19.0, 85.0, 2.0, 1.8, 'A,C,K,B群,D', 'カリウム', '', '', 'sea,veg', 'rice', ''],
+['r092', 'たっぷりいくら丼', 'いくら丼', 'r', '昼夜', '和', 560.0, 24.0, 14.0, 84.0, 1.0, 2.3, 'B群,D', '', '', '', 'sea,th_party', 'rice', ''],
+['r093', '野菜たっぷりキーマカレー', 'キーマカレー', 'r', '昼夜', '洋', 720.0, 25.0, 25.0, 100.0, 6.0, 2.8, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '', 'beef,pork,veg', 'rice', ''],
+['r094', 'きのこのチーズリゾット', 'きのこリゾット', 'r', '昼夜', '洋', 520.0, 15.0, 17.0, 76.0, 3.0, 2.1, 'A,C,K,B群', 'カリウム,カルシウム', '', '', 'veg,dairy,ca,th_xmas', 'rice', ''],
+['r095', 'ピリ辛麻婆豆腐丼', '麻婆豆腐丼', 'r', '昼夜', '中', 670.0, 25.0, 23.0, 91.0, 3.0, 2.6, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'eggsoy,pork,veg', 'rice', ''],
+['r096', '温玉ビビンバ丼', 'ビビンバ丼', 'r', '昼夜', '共通', 650.0, 25.0, 21.0, 91.0, 5.0, 2.4, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'beef,eggsoy,veg', 'rice', ''],
+['r097', 'ふんわり卵とじうどん', '卵とじうどん', 'r', '昼夜', '和', 410.0, 15.0, 8.0, 67.0, 3.0, 4.0, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'eggsoy,sea,veg,th_ill', 'rice', ''],
+['r098', '甘辛牛肉うどん', '肉うどん', 'r', '昼夜', '和', 550.0, 22.0, 19.0, 72.0, 3.0, 4.2, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'beef,veg,eggsoy,alc', 'rice', ''],
+['r099', '具だくさん鍋焼きうどん', '鍋焼きうどん', 'r', '昼夜', '和', 590.0, 27.0, 16.0, 84.0, 4.0, 4.8, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'chicken,eggsoy,sea,veg', 'rice', ''],
+['r100', 'おろしぶっかけうどん', 'おろしうどん', 'r', '昼夜', '和', 350.0, 9.0, 2.0, 75.0, 3.0, 3.0, 'A,C,K,B群,D', 'カリウム', '', '', 'veg,sea,th_ill', 'rice', ''],
+['r101', '鶏肉と長ねぎの温かいそば', '鶏南蛮そば', 'r', '昼夜', '和', 480.0, 24.0, 10.0, 75.0, 5.0, 4.0, 'A,C,K,B群,D', 'カリウム', '', '', 'chicken,veg,sea', 'rice', ''],
+['r102', 'あっさり塩ラーメン', '塩ラーメン', 'r', '昼夜', '中', 480.0, 21.0, 12.0, 72.0, 3.0, 5.5, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,eggsoy,veg', 'rice', ''],
+['r103', '野菜たっぷりタンメン', 'タンメン', 'r', '昼夜', '中', 540.0, 21.0, 17.0, 77.0, 5.0, 5.5, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '', 'pork,veg', 'rice', ''],
+['r104', '豚肉と野菜の焼きビーフン', '焼きビーフン', 'r', '昼夜', '中', 530.0, 18.0, 18.0, 75.0, 4.0, 2.6, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '', 'pork,veg', 'rice', ''],
+['r105', 'ツナときのこの和風パスタ', 'ツナきのこパスタ', 'r', '昼夜', '洋', 610.0, 24.0, 18.0, 88.0, 6.0, 2.8, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'sea,veg,eggsoy', 'rice', ''],
+['r106', 'ベーコンとほうれん草のクリームパスタ', 'ほうれん草クリームパスタ', 'r', '昼夜', '洋', 720.0, 22.0, 32.0, 86.0, 5.0, 3.0, 'A,C,K,B群', 'カリウム,カルシウム,鉄,亜鉛', '', '', 'pork,veg,dairy,ca', 'rice', ''],
+['r107', '茄子とベーコンのトマトパスタ', '茄子トマトパスタ', 'r', '昼夜', '洋', 650.0, 20.0, 25.0, 87.0, 6.0, 2.8, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '', 'pork,veg', 'rice', ''],
+['r108', 'あさりのボンゴレビアンコ', 'ボンゴレパスタ', 'r', '昼夜', '洋', 590.0, 22.0, 17.0, 88.0, 4.0, 2.7, 'A,C,K,B群,D', 'カリウム', '', '', 'sea,veg,alc', 'rice', ''],
+['r109', '梅しそおろしパスタ', '梅しそおろしパスタ', 'r', '昼夜', '洋', 520.0, 15.0, 13.0, 85.0, 5.0, 2.6, 'A,C,K', 'カリウム', '', '', 'fruit,veg', 'rice', ''],
+['r110', 'ジャムトースト', 'ジャムトースト', 'r', '朝昼', '洋', 230.0, 5.0, 4.0, 45.0, 2.0, 0.8, 'C', 'カリウム', '', '', 'fruit', 'bread', ''],
+['r111', 'チーズトースト', 'チーズトースト', 'r', '朝昼', '洋', 270.0, 12.0, 12.0, 30.0, 2.0, 1.2, 'A,B群', 'カルシウム', '', '', 'dairy,ca', 'bread', ''],
+['r112', 'ツナマヨサンド', 'ツナマヨサンド', 'r', '朝昼', '洋', 350.0, 15.0, 20.0, 30.0, 2.0, 1.5, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'sea,eggsoy,veg', 'bread', ''],
+['r113', 'こんがりハムチーズホットサンド', 'ハムチーズホットサンド', 'r', '朝昼', '洋', 370.0, 17.0, 18.0, 35.0, 2.0, 1.8, 'B群,A', 'カルシウム,鉄,亜鉛', '', '', 'pork,dairy,ca', 'bread', ''],
+['r114', '豚しゃぶ鍋', '豚しゃぶ鍋', 'r', '昼夜', '和', 420.0, 29.0, 27.0, 16.0, 5.0, 2.5, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,veg,eggsoy', 'rice', ''],
+['r115', 'ソーセージと野菜のポトフ', 'ポトフ', 'r', '昼夜', '洋', 350.0, 14.0, 20.0, 29.0, 5.0, 2.5, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '', 'pork,veg', 'rice', ''],
+['r116', '豆腐とあさりのスンドゥブ', 'スンドゥブ', 'r', '昼夜', '共通', 310.0, 24.0, 17.0, 15.0, 4.0, 2.8, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'eggsoy,sea,veg', 'rice', ''],
+['r117', 'ふんわりバターホットケーキ', 'ホットケーキ', 'r', '朝昼', '洋', 420.0, 10.0, 15.0, 62.0, 1.5, 1.1, 'B群,A', 'カルシウム,鉄,マグネシウム', '', '', 'eggsoy,dairy,ca', 'bread', ''],
+['r118', 'ふわふわたまご蒸しパン', 'たまご蒸しパン', 'r', '朝昼', '洋', 250.0, 7.0, 8.0, 38.0, 1.0, 0.6, 'B群,A', 'カルシウム,鉄,マグネシウム', '', '', 'eggsoy,dairy,ca,th_ill', 'bread', ''],
+['s001', '甘い厚焼き卵', '厚焼き卵', 's', '朝昼', '和', 150.0, 8.0, 9.0, 9.0, 0.0, 0.7, 'B群', '鉄,マグネシウム', '', '', 'eggsoy', 'egg', ''],
+['s002', 'ふんわりだし巻き卵', 'だし巻き卵', 's', '朝昼夜', '和', 120.0, 8.0, 8.0, 3.0, 0.0, 0.8, 'B群,D', '鉄,マグネシウム', '', '', 'eggsoy,sea', 'egg', ''],
+['s003', '小松菜と油揚げのおひたし', '小松菜のおひたし', 's', '朝昼夜', '和', 50.0, 3.0, 2.0, 5.0, 2.0, 0.7, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy,ca', '', ''],
+['s004', 'ほうれん草としらすのおひたし', 'しらすのおひたし', 's', '朝昼夜', '和', 35.0, 4.0, 0.5, 4.0, 2.0, 0.6, 'A,C,K,B群,D', 'カリウム', '', '', 'veg,sea,ca', '', ''],
+['s005', '千切りキャベツとトマトのサラダ', 'キャベツとトマトのサラダ', 's', '昼夜', '共通', 40.0, 1.0, 2.0, 5.0, 2.0, 0.3, 'A,C,K', 'カリウム', '', '', 'veg', 'salad', ''],
+['s006', 'かぼちゃの出汁煮', 'かぼちゃの煮物', 's', '昼夜', '和', 90.0, 2.0, 0.3, 21.0, 3.0, 0.6, 'A,C,K,B群,D', 'カリウム', '', '', 'veg,sea,alc', '', ''],
+['s007', 'ブロッコリーと人参のごま和え', 'ブロッコリーのごま和え', 's', '昼夜', '共通', 80.0, 3.0, 5.0, 8.0, 3.0, 0.5, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', '', ''],
+['s008', 'ひじきと大豆の煮物', 'ひじき煮', 's', '昼夜', '和', 90.0, 5.0, 4.0, 10.0, 4.0, 0.9, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy,ca', '', ''],
+['s009', '甘辛きんぴらごぼう', 'きんぴらごぼう', 's', '昼夜', '和', 80.0, 1.5, 3.0, 13.0, 3.0, 0.8, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy,alc', '', ''],
+['s010', 'なめらかポテトサラダ', 'ポテトサラダ', 's', '朝昼夜', '洋', 150.0, 3.0, 9.0, 15.0, 2.0, 0.7, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', 'salad', ''],
+['s011', '薬味たっぷりの冷奴', '冷奴', 's', '昼夜', '和', 80.0, 6.0, 4.0, 4.0, 1.0, 0.5, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'eggsoy,veg,th_ill', '', ''],
+['s012', 'ねぎ入り納豆', '納豆', 's', '朝', '和', 100.0, 8.0, 5.0, 6.0, 3.0, 0.6, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'eggsoy,veg', '', ''],
+['s013', 'グリーンサラダ', 'グリーンサラダ', 's', '朝昼夜', '洋', 60.0, 1.0, 5.0, 4.0, 2.0, 0.4, 'A,C,K', 'カリウム', '', '', 'veg', 'salad', ''],
+['s014', 'ごま香る中華春雨サラダ', '春雨サラダ', 's', '昼夜', '中', 120.0, 3.0, 5.0, 17.0, 1.0, 0.9, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'veg,eggsoy,pork', 'salad', ''],
+['s015', 'もやしとほうれん草のナムル', 'もやしとほうれん草のナムル', 's', '昼夜', '共通', 50.0, 2.0, 3.0, 5.0, 2.0, 0.6, 'A,C,K', 'カリウム', '', '', 'veg', '', ''],
+['s016', 'しっとり蒸し鶏の棒棒鶏', '棒棒鶏', 's', '昼夜', '中', 150.0, 15.0, 8.0, 5.0, 1.0, 0.9, 'A,C,K,B群', 'カリウム', '', '', 'chicken,veg', '', ''],
+['s017', 'キャロットラペ', 'キャロットラペ', 's', '昼夜', '洋', 70.0, 0.5, 4.0, 9.0, 2.0, 0.4, 'A,C,K', 'カリウム', '', '', 'veg,fruit', '', ''],
+['s018', 'ほうれん草の白ごま和え', 'ほうれん草の胡麻和え', 's', '朝昼夜', '和', 70.0, 3.0, 4.0, 6.0, 2.2, 0.6, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', '', ''],
+['s019', '切り干し大根の出汁煮', '切り干し大根', 's', '朝昼夜', '和', 85.0, 3.0, 3.0, 12.0, 3.5, 0.9, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy,alc', '', ''],
+['s020', '生姜香る茄子の揚げ浸し', '茄子の揚げ浸し', 's', '昼夜', '和', 130.0, 2.0, 10.0, 9.0, 2.4, 1.0, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'veg,sea,eggsoy,alc', '', ''],
+['s021', 'きゅうりとわかめの酢の物', 'きゅうりの酢の物', 's', '朝昼夜', '和', 35.0, 1.0, 0.2, 8.0, 1.4, 0.7, 'A,C,K', 'カリウム', '', '', 'veg,fruit', '', ''],
+['s022', '出汁香る茶碗蒸し', '茶碗蒸し', 's', '朝昼夜', '和', 100.0, 9.0, 5.0, 5.0, 0.5, 1.2, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'sea,eggsoy,veg,th_ill,th_ny', '', ''],
+['s023', '大根と厚揚げの出汁煮', '大根と厚揚げの煮物', 's', '昼夜', '和', 150.0, 7.0, 8.0, 13.0, 2.5, 1.3, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'sea,veg,eggsoy,alc', '', ''],
+['s024', 'ハムのマカロニサラダ', 'マカロニサラダ', 's', '朝昼夜', '洋', 180.0, 5.0, 11.0, 16.0, 1.2, 0.8, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,veg,eggsoy', 'salad', ''],
+['s025', 'ほうれん草とベーコンのソテー', 'ほうれん草のソテー', 's', '朝昼夜', '洋', 120.0, 5.0, 10.0, 4.0, 2.2, 0.8, 'A,C,K,B群', 'カリウム,カルシウム,鉄,亜鉛', '', '', 'pork,veg,dairy,ca', '', ''],
+['s026', 'ミニポテトグラタン', 'ミニポテトグラタン', 's', '昼夜', '洋', 240.0, 8.0, 14.0, 22.0, 2.0, 1.0, 'A,C,K,B群', 'カリウム,カルシウム', '', '', 'veg,dairy,ca,th_xmas', '', ''],
+['s027', 'ごま油香るたたききゅうり', 'たたききゅうり', 's', '昼夜', '中', 65.0, 1.0, 5.0, 4.0, 1.2, 0.8, 'A,C,K', 'カリウム', '', '', 'veg', '', ''],
+['s028', '白菜の浅漬け', '白菜の浅漬け', 's', '朝昼夜', '和', 20.0, 1.0, 0.1, 4.0, 1.3, 0.8, 'A,C,K', 'カリウム', '', '', 'veg', 'pickle', ''],
+['s029', 'きゅうりのぬか漬け', 'きゅうりのぬか漬け', 's', '朝昼夜', '和', 20.0, 1.0, 0.2, 3.0, 1.1, 1.1, 'A,C,K', 'カリウム', '', '', 'veg', 'pickle', ''],
+['s030', '大根の柚子漬け', '大根の柚子漬け', 's', '朝昼夜', '和', 30.0, 0.5, 0.1, 7.0, 1.0, 0.7, 'A,C,K', 'カリウム', '', '', 'veg,fruit', 'pickle', ''],
+['s031', '甘辛こんにゃく煮', 'こんにゃく煮', 's', '昼夜', '和', 45.0, 1.0, 1.0, 10.0, 3.0, 0.9, 'B群', '鉄,マグネシウム', '', '', 'eggsoy,alc', '', ''],
+['s032', 'とろける茄子の味噌田楽', '茄子の味噌田楽', 's', '昼夜', '和', 120.0, 3.0, 7.0, 13.0, 3.0, 1.1, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy,alc', '', ''],
+['s033', '生姜香る焼き茄子', '焼き茄子', 's', '昼夜', '和', 45.0, 2.0, 0.5, 9.0, 3.0, 0.6, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'veg,sea,eggsoy', '', ''],
+['s034', '塩茹で枝豆', '枝豆', 's', '昼夜', '和', 85.0, 7.0, 4.0, 6.0, 3.0, 0.4, 'B群', '鉄,マグネシウム', '', '', 'eggsoy', '', ''],
+['s035', 'カリカリフライドポテト', 'フライドポテト', 's', '昼夜', '洋', 230.0, 3.0, 12.0, 29.0, 3.0, 0.6, 'A,C,K', 'カリウム', '', '', 'veg,th_party,th_xmas', '', ''],
+['s036', '彩りコールスロー', 'コールスロー', 's', '朝昼夜', '洋', 110.0, 2.0, 8.0, 9.0, 2.0, 0.6, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', '', ''],
+['s037', '温玉シーザーサラダ', 'シーザーサラダ', 's', '朝昼夜', '洋', 210.0, 9.0, 16.0, 8.0, 2.0, 1.0, 'A,C,K,B群', 'カリウム,カルシウム,鉄,マグネシウム', '', '', 'veg,eggsoy,dairy,ca,th_party,th_xmas', 'salad', ''],
+['s038', 'トマトとモッツァレラのカプレーゼ', 'カプレーゼ', 's', '昼夜', '洋', 170.0, 9.0, 13.0, 5.0, 1.0, 0.6, 'A,C,K,B群', 'カリウム,カルシウム', '', '', 'veg,dairy,ca,th_party,th_xmas', '', ''],
+['s039', 'ザーサイ', 'ザーサイ', 's', '朝昼夜', '中', 30.0, 1.0, 1.5, 3.0, 1.0, 1.2, 'A,C,K', 'カリウム', '', '', 'veg', 'pickle', ''],
+['s040', '甘辛れんこんのきんぴら', 'れんこんのきんぴら', 's', '昼夜', '和', 90.0, 2.0, 4.0, 13.0, 2.0, 0.9, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy,alc', '', ''],
+['s041', 'ふろふき大根の柚子味噌', 'ふろふき大根', 's', '昼夜', '和', 75.0, 2.0, 1.0, 15.0, 3.0, 1.0, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,fruit,eggsoy', '', ''],
+['s042', '五目白和え', '白和え', 's', '朝昼夜', '和', 110.0, 6.0, 6.0, 9.0, 3.0, 0.8, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'eggsoy,veg,ca', '', ''],
+['s043', '梅干し', '梅干し', 's', '朝昼夜', '和', 5.0, 0.1, 0.0, 1.0, 0.3, 1.2, 'C', 'カリウム', '', '', 'fruit,th_ill', 'pickle', ''],
+['s044', 'たくあん', 'たくあん', 's', '朝昼夜', '和', 15.0, 0.3, 0.1, 3.0, 0.8, 0.8, 'A,C,K', 'カリウム', '', '', 'veg', 'pickle', ''],
+['s045', '塩昆布キャベツ', '塩昆布キャベツ', 's', '朝昼夜', '和', 55.0, 2.0, 3.0, 6.0, 2.0, 0.8, 'A,C,K', 'カリウム', '', '', 'veg,th_ny', '', ''],
+['s046', 'しらすおろし', 'しらすおろし', 's', '朝昼夜', '和', 40.0, 5.0, 0.6, 4.0, 1.0, 0.7, 'A,C,K,B群,D', 'カリウム', '', '', 'sea,veg,ca', '', ''],
+['s047', 'なめたけおろし', 'なめたけおろし', 's', '朝昼夜', '和', 35.0, 1.0, 0.2, 8.0, 2.0, 0.7, 'A,C,K', 'カリウム', '', '', 'veg', '', ''],
+['s048', '温泉卵', '温泉卵', 's', '朝昼夜', '和', 80.0, 6.0, 5.5, 1.0, 0.0, 0.5, 'B群', '鉄,マグネシウム', '', '', 'eggsoy,th_ill', 'egg', ''],
+['s049', 'ほくほく里芋の煮っころがし', '里芋の煮っころがし', 's', '昼夜', '和', 100.0, 2.0, 0.2, 24.0, 3.0, 0.8, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy,alc', '', ''],
+['s050', '高野豆腐の含め煮', '高野豆腐の含め煮', 's', '朝昼夜', '和', 110.0, 8.0, 5.0, 9.0, 1.0, 0.9, 'B群', '鉄,マグネシウム', '', '', 'eggsoy,alc,ca', '', ''],
+['s051', '人参しりしり', '人参しりしり', 's', '朝昼夜', '和', 90.0, 4.0, 5.0, 8.0, 2.0, 0.6, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', '', ''],
+['s052', 'ピーマンのおかか炒め', 'ピーマンのおかか炒め', 's', '昼夜', '和', 60.0, 2.0, 3.0, 6.0, 2.0, 0.5, 'A,C,K,B群,D', 'カリウム', '', '', 'veg,sea', '', ''],
+['s053', '甘辛ピーマンとじゃこの炒め物', 'ピーマンとじゃこ炒め', 's', '昼夜', '和', 80.0, 4.0, 4.0, 8.0, 2.0, 0.8, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'veg,sea,eggsoy,alc,ca', '', ''],
+['s054', 'ほうれん草の海苔和え', 'ほうれん草の海苔和え', 's', '朝昼夜', '和', 35.0, 2.0, 1.0, 4.0, 2.0, 0.5, 'A,C,K', 'カリウム', '', '', 'veg', '', ''],
+['s055', 'オクラのおかか和え', 'オクラのおかか和え', 's', '朝昼夜', '和', 35.0, 2.0, 0.3, 6.0, 3.0, 0.5, 'A,C,K,B群,D', 'カリウム', '', '', 'veg,sea', '', ''],
+['s056', '長芋の梅肉和え', '長芋の梅肉和え', 's', '朝昼夜', '和', 65.0, 2.0, 0.2, 14.0, 1.0, 0.8, 'A,C,K', 'カリウム', '', '', 'veg,fruit', '', ''],
+['s057', 'きのこのバター醤油炒め', 'きのこのバター醤油炒め', 's', '昼夜', '和', 90.0, 3.0, 6.0, 8.0, 3.0, 0.7, 'A,C,K,B群', 'カリウム,カルシウム,鉄,マグネシウム', '', '', 'veg,dairy,eggsoy,ca', '', ''],
+['s058', 'ゆで卵', 'ゆで卵', 's', '朝昼夜', '洋', 75.0, 6.0, 5.0, 0.3, 0.0, 0.2, 'B群', '鉄,マグネシウム', '', '', 'eggsoy', 'egg', ''],
+['s059', '半熟目玉焼き', '目玉焼き', 's', '朝', '洋', 100.0, 6.0, 8.0, 0.3, 0.0, 0.4, 'B群', '鉄,マグネシウム', '', '', 'eggsoy', 'egg', ''],
+['s060', 'こんがり焼きベーコン', '焼きベーコン', 's', '朝', '洋', 120.0, 5.0, 11.0, 0.5, 0.0, 0.7, 'B群', '鉄,亜鉛', '', '', 'pork', '', ''],
+['s061', '粗挽きウインナー', 'ウインナー', 's', '朝昼', '洋', 130.0, 6.0, 11.0, 2.0, 0.0, 0.8, 'B群', '鉄,亜鉛', '', '', 'pork', '', ''],
+['s062', 'バターコーン', 'バターコーン', 's', '朝昼夜', '洋', 115.0, 3.0, 6.0, 14.0, 2.0, 0.4, 'A,C,K,B群', 'カリウム,カルシウム', '', '', 'veg,dairy,ca', '', ''],
+['s063', '人参のグラッセ', '人参のグラッセ', 's', '昼夜', '洋', 75.0, 0.5, 3.0, 12.0, 2.0, 0.2, 'A,C,K,B群', 'カリウム,カルシウム', '', '', 'veg,dairy,ca,th_xmas', '', ''],
+['s064', 'ほくほく粉ふきいも', '粉ふきいも', 's', '昼夜', '洋', 85.0, 2.0, 0.1, 20.0, 2.0, 0.3, 'A,C,K', 'カリウム', '', '', 'veg', '', ''],
+['s065', 'なめらかマッシュポテト', 'マッシュポテト', 's', '昼夜', '洋', 130.0, 3.0, 6.0, 17.0, 2.0, 0.5, 'A,C,K,B群', 'カリウム,カルシウム', '', '', 'veg,dairy,ca,th_xmas', '', ''],
+['s066', 'ジャーマンポテト', 'ジャーマンポテト', 's', '昼夜', '洋', 180.0, 5.0, 10.0, 20.0, 2.0, 0.9, 'A,C,K,B群', 'カリウム,カルシウム,鉄,亜鉛', '', '', 'pork,veg,dairy,ca', '', ''],
+['s067', 'トマトとツナのマリネ', 'トマトとツナのマリネ', 's', '朝昼夜', '洋', 100.0, 6.0, 6.0, 6.0, 1.5, 0.6, 'A,C,K,B群,D', 'カリウム', '', '', 'sea,veg', '', ''],
+['s068', 'もやしの中華和え', 'もやしの中華和え', 's', '朝昼夜', '中', 50.0, 2.0, 3.0, 5.0, 1.5, 0.6, 'A,C,K', 'カリウム', '', '', 'veg', '', ''],
+['s069', 'チンゲン菜のにんにく炒め', 'チンゲン菜のにんにく炒め', 's', '昼夜', '中', 70.0, 2.0, 5.0, 5.0, 2.0, 0.7, 'A,C,K', 'カリウム', '', '', 'veg', '', ''],
+['s070', 'キャベツのオイスター炒め', 'キャベツのオイスター炒め', 's', '昼夜', '中', 85.0, 2.0, 5.0, 9.0, 2.0, 0.8, 'A,C,K', 'カリウム', '', '', 'veg', '', ''],
+['s071', 'きくらげと卵の炒め物', 'きくらげと卵の炒め物', 's', '朝昼夜', '中', 130.0, 7.0, 10.0, 5.0, 3.0, 0.7, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'eggsoy,veg', 'egg', ''],
+['s072', '中華風冷奴', '中華風冷奴', 's', '昼夜', '中', 100.0, 6.0, 7.0, 4.0, 1.0, 0.7, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'eggsoy,veg,th_ill', '', ''],
+['s073', '白菜キムチ', '白菜キムチ', 's', '朝昼夜', '共通', 25.0, 1.0, 0.4, 5.0, 1.5, 0.9, 'A,C,K', 'カリウム', '', '', 'veg', 'pickle', ''],
+['s074', '韓国海苔', '韓国海苔', 's', '朝昼夜', '共通', 25.0, 1.0, 2.0, 1.0, 0.7, 0.2, '', '', '', '', '', '', ''],
+['s075', 'ぜんまいのナムル', 'ぜんまいのナムル', 's', '昼夜', '共通', 65.0, 2.0, 4.0, 7.0, 3.0, 0.7, 'A,C,K', 'カリウム', '', '', 'veg', '', ''],
+['s076', 'ほうれん草のナムル', 'ほうれん草のナムル', 's', '朝昼夜', '共通', 55.0, 2.0, 4.0, 4.0, 2.0, 0.6, 'A,C,K', 'カリウム', '', '', 'veg', '', ''],
+['s077', '彩り野菜のチャプチェ', 'チャプチェ', 's', '昼夜', '共通', 170.0, 4.0, 6.0, 26.0, 2.0, 0.9, 'A,C,K', 'カリウム', '', '', 'veg', '', ''],
+['j001', '大根と豆腐の味噌汁', '大根と豆腐の味噌汁', 'j', '朝昼夜', '和', 60.0, 4.0, 2.0, 7.0, 2.0, 1.2, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', 'miso', ''],
+['j002', 'あさりの味噌汁', 'あさりの味噌汁', 'j', '朝昼夜', '和', 40.0, 4.0, 1.0, 4.0, 0.5, 1.3, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'sea,eggsoy,veg', 'miso', ''],
+['j003', '豆腐とわかめの味噌汁', '豆腐とわかめの味噌汁', 'j', '朝昼夜', '和', 50.0, 4.0, 2.0, 4.0, 1.0, 1.2, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'eggsoy,veg,th_ill', 'miso', ''],
+['j004', 'なめこと三つ葉の赤だし', 'なめこの赤だし', 'j', '朝昼夜', '和', 35.0, 2.0, 1.0, 5.0, 1.5, 1.3, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'eggsoy,veg', 'miso', ''],
+['j005', '具だくさん豚汁', '豚汁', 'j', '昼夜', '和', 130.0, 7.0, 7.0, 11.0, 3.0, 1.5, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,veg,eggsoy', 'miso', ''],
+['j006', '玉ねぎと油揚げの味噌汁', '玉ねぎと油揚げの味噌汁', 'j', '朝昼夜', '和', 55.0, 3.0, 2.5, 6.0, 1.0, 1.2, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', 'miso', ''],
+['j007', '彩り野菜のコンソメスープ', '野菜コンソメスープ', 'j', '朝昼夜', '洋', 40.0, 1.0, 1.0, 7.0, 2.0, 1.0, 'A,C,K', 'カリウム', '', '', 'veg,th_xmas', 'soup', ''],
+['j008', 'コーンポタージュ', 'コーンポタージュ', 'j', '朝昼', '洋', 120.0, 3.0, 5.0, 17.0, 1.0, 0.9, 'A,C,K,B群', 'カリウム,カルシウム', '', '', 'veg,dairy,ca,th_ill,th_xmas', 'soup', ''],
+['j009', '具だくさんミネストローネ', 'ミネストローネ', 'j', '昼夜', '洋', 90.0, 3.0, 3.0, 13.0, 3.0, 1.1, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '', 'veg,pork,th_xmas', 'soup', ''],
+['j010', 'ふんわり卵の中華スープ', '卵の中華スープ', 'j', '昼夜', '中', 60.0, 4.0, 3.0, 4.0, 0.3, 1.2, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'eggsoy,veg', 'soup', ''],
+['j011', 'ごま香るわかめスープ', 'わかめスープ', 'j', '朝昼夜', '中', 30.0, 1.0, 2.0, 3.0, 1.0, 1.1, 'A,C,K', 'カリウム', '', '', 'veg', 'soup', ''],
+['j012', 'しじみの味噌汁', 'しじみの味噌汁', 'j', '朝昼夜', '和', 35.0, 3.0, 1.0, 4.0, 0.5, 1.3, 'B群,D', '鉄,マグネシウム', '', '', 'sea,eggsoy', 'miso', ''],
+['j013', 'じゃがいもと玉ねぎの味噌汁', 'じゃがいもの味噌汁', 'j', '朝昼夜', '和', 85.0, 3.0, 1.5, 15.0, 2.0, 1.3, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', 'miso', ''],
+['j014', '茄子とみょうがの味噌汁', '茄子の味噌汁', 'j', '朝昼夜', '和', 45.0, 2.0, 1.0, 7.0, 1.8, 1.2, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', 'miso', ''],
+['j015', '具だくさんけんちん汁', 'けんちん汁', 'j', '昼夜', '和', 110.0, 5.0, 5.0, 12.0, 3.5, 1.5, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', 'soup', ''],
+['j016', '鶏肉と三つ葉のお吸い物', '鶏のお吸い物', 'j', '朝昼夜', '和', 55.0, 7.0, 1.5, 3.0, 0.5, 1.2, 'A,C,K,B群,D', 'カリウム', '', '', 'chicken,veg,sea,th_ill', 'soup', ''],
+['j017', 'かぼちゃのポタージュ', 'かぼちゃのポタージュ', 'j', '朝昼夜', '洋', 160.0, 4.0, 8.0, 19.0, 2.5, 0.9, 'A,C,K,B群', 'カリウム,カルシウム', '', '', 'veg,dairy,ca,th_ill,th_xmas', 'soup', ''],
+['j018', '飴色玉ねぎのオニオンスープ', 'オニオンスープ', 'j', '朝昼夜', '洋', 85.0, 2.0, 4.0, 11.0, 1.8, 1.1, 'A,C,K,B群', 'カリウム,カルシウム', '', '', 'veg,dairy,ca', 'soup', ''],
+['j019', 'きのこのクリームスープ', 'きのこのクリームスープ', 'j', '朝昼夜', '洋', 130.0, 4.0, 8.0, 12.0, 2.5, 1.0, 'A,C,K,B群', 'カリウム,カルシウム', '', '', 'veg,dairy,ca', 'soup', ''],
+['j020', 'ワンタンスープ', 'ワンタンスープ', 'j', '昼夜', '中', 150.0, 8.0, 5.0, 18.0, 1.2, 1.8, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '', 'pork,veg', 'soup', ''],
+['j021', '黒酢香る酸辣湯', '酸辣湯', 'j', '昼夜', '中', 120.0, 8.0, 6.0, 9.0, 1.8, 1.7, 'A,C,K,B群', 'カリウム,鉄,亜鉛,マグネシウム', '', '', 'pork,eggsoy,veg', 'soup', ''],
+['j022', '白菜と油揚げの味噌汁', '白菜の味噌汁', 'j', '朝昼夜', '和', 55.0, 3.0, 3.0, 5.0, 1.5, 1.3, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', 'miso', ''],
+['j023', 'さつまいもの味噌汁', 'さつまいもの味噌汁', 'j', '朝昼夜', '和', 95.0, 3.0, 1.0, 19.0, 2.5, 1.3, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', 'miso', ''],
+['j024', 'ふんわり卵のかきたま汁', 'かきたま汁', 'j', '朝昼夜', '和', 65.0, 5.0, 3.0, 4.0, 0.3, 1.2, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'eggsoy,sea,veg,th_ill', 'soup', ''],
+['j025', 'はまぐりのお吸い物', 'はまぐりのお吸い物', 'j', '朝昼夜', '和', 35.0, 5.0, 0.5, 3.0, 0.2, 1.3, 'A,C,K,B群,D', 'カリウム', '', '', 'sea,veg,th_ill,th_ny', 'soup', ''],
+['j026', 'じゃがいものポタージュ', 'じゃがいものポタージュ', 'j', '朝昼夜', '洋', 150.0, 4.0, 7.0, 19.0, 2.0, 0.9, 'A,C,K,B群', 'カリウム,カルシウム', '', '', 'veg,dairy,ca,th_ill,th_xmas', 'soup', ''],
+['j027', 'ベーコンと白菜のミルクスープ', '白菜のミルクスープ', 'j', '朝昼夜', '洋', 130.0, 5.0, 8.0, 10.0, 1.5, 1.1, 'A,C,K,B群', 'カリウム,カルシウム,鉄,亜鉛', '', '', 'pork,veg,dairy,ca', 'soup', ''],
+['j028', '中華風コーンスープ', '中華コーンスープ', 'j', '昼夜', '中', 110.0, 4.0, 3.0, 17.0, 1.5, 1.3, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', 'soup', ''],
+['j029', '春雨と肉団子のスープ', '肉団子春雨スープ', 'j', '昼夜', '中', 180.0, 10.0, 8.0, 18.0, 2.0, 1.6, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '', 'pork,veg', 'soup', ''],
+['j030', '海老とあさりのクラムチャウダー', 'クラムチャウダー', 'j', '昼夜', '洋', 210.0, 10.0, 11.0, 19.0, 2.0, 1.5, 'A,C,K,B群,D', 'カリウム,カルシウム', '', '', 'sea,veg,dairy,ca,th_party,th_xmas', 'soup', ''],
+['j031', '豆腐ときのこのお吸い物', 'きのこのお吸い物', 'j', '朝昼夜', '和', 45.0, 4.0, 2.0, 4.0, 2.0, 1.2, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '', 'eggsoy,veg,sea,th_ill', 'soup', ''],
+['j032', 'キャベツと油揚げの味噌汁', 'キャベツと油揚げの味噌汁', 'j', '朝昼夜', '和', 65.0, 3.0, 3.0, 7.0, 2.0, 1.2, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', 'miso', ''],
+['j033', 'えのきと豆腐の味噌汁', 'えのきと豆腐の味噌汁', 'j', '朝昼夜', '和', 60.0, 4.0, 2.0, 7.0, 2.0, 1.2, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', 'miso', ''],
+['j034', '大根と人参の味噌汁', '大根と人参の味噌汁', 'j', '朝昼夜', '和', 50.0, 2.0, 1.0, 8.0, 2.0, 1.2, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', 'miso', ''],
+['j035', '里芋の味噌汁', '里芋の味噌汁', 'j', '朝昼夜', '和', 75.0, 3.0, 1.0, 14.0, 2.0, 1.2, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', 'miso', ''],
+['j036', 'ほうれん草と卵の味噌汁', 'ほうれん草と卵の味噌汁', 'j', '朝昼夜', '和', 90.0, 6.0, 4.0, 7.0, 2.0, 1.2, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'veg,eggsoy', 'miso', ''],
+['j037', 'とろろ昆布のお吸い物', 'とろろ昆布のお吸い物', 'j', '朝昼夜', '和', 20.0, 1.0, 0.0, 4.0, 1.0, 1.1, 'B群,D', '', '', '', 'sea,th_ill,th_ny', 'soup', ''],
+['j038', '鶏団子と白菜のすまし汁', '鶏団子と白菜のすまし汁', 'j', '昼夜', '和', 110.0, 10.0, 5.0, 7.0, 2.0, 1.3, 'A,C,K,B群', 'カリウム', '', '', 'chicken,veg', 'soup', ''],
+['j039', 'ウインナーとキャベツのスープ', 'ウインナーとキャベツのスープ', 'j', '朝昼夜', '洋', 110.0, 5.0, 7.0, 8.0, 2.0, 1.3, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '', 'pork,veg', 'soup', ''],
+['j040', 'ふんわり卵のコンソメスープ', '卵のコンソメスープ', 'j', '朝昼夜', '洋', 65.0, 4.0, 4.0, 3.0, 0.3, 1.1, 'B群', '鉄,マグネシウム', '', '', 'eggsoy,th_xmas', 'soup', ''],
+['j041', 'ブロッコリーのポタージュ', 'ブロッコリーのポタージュ', 'j', '朝昼夜', '洋', 130.0, 5.0, 7.0, 13.0, 3.0, 1.0, 'A,C,K,B群', 'カリウム,カルシウム', '', '', 'veg,dairy,ca,th_ill,th_xmas', 'soup', ''],
+['j042', 'ほうれん草とベーコンのスープ', 'ほうれん草とベーコンのスープ', 'j', '朝昼夜', '洋', 90.0, 4.0, 6.0, 6.0, 2.0, 1.2, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '', 'pork,veg', 'soup', ''],
+['j043', 'カブのポタージュ', 'カブのポタージュ', 'j', '朝昼夜', '洋', 115.0, 3.0, 6.0, 13.0, 2.0, 0.9, 'A,C,K,B群', 'カリウム,カルシウム', '', '', 'veg,dairy,ca,th_ill,th_xmas', 'soup', ''],
+['j044', '豆腐とわかめの中華スープ', '豆腐とわかめの中華スープ', 'j', '朝昼夜', '中', 65.0, 4.0, 4.0, 4.0, 1.0, 1.2, 'B群', '鉄,マグネシウム', '', '', 'eggsoy,th_ill', 'soup', ''],
+['j045', 'トマトと卵の中華スープ', 'トマトと卵の中華スープ', 'j', '朝昼夜', '中', 80.0, 5.0, 4.0, 7.0, 1.0, 1.1, 'A,C,K,B群', 'カリウム,鉄,マグネシウム', '', '', 'eggsoy,veg', 'soup', ''],
+['j046', 'もやしと春雨の中華スープ', 'もやしと春雨の中華スープ', 'j', '昼夜', '中', 85.0, 2.0, 2.0, 15.0, 1.5, 1.2, 'A,C,K', 'カリウム', '', '', 'veg', 'soup', ''],
+['j047', '白菜と豚肉の中華スープ', '白菜と豚肉の中華スープ', 'j', '昼夜', '中', 120.0, 8.0, 8.0, 6.0, 2.0, 1.3, 'A,C,K,B群', 'カリウム,鉄,亜鉛', '', '', 'pork,veg', 'soup', ''],
+['j048', '牛肉とわかめの韓国風スープ', '牛肉わかめスープ', 'j', '朝昼夜', '共通', 120.0, 9.0, 8.0, 4.0, 1.5, 1.5, 'B群', '鉄,亜鉛', '', '', 'beef', 'soup', ''],
+['d001', 'りんごヨーグルト', 'りんごヨーグルト', 'd', '朝昼', '共通', 110.0, 4.0, 3.0, 18.0, 1.2, 0.1, 'C,A,B群', 'カリウム,カルシウム', '', '', 'fruit,dairy,ca,th_ill', '', ''],
+['d002', 'みかん', 'みかん', 'd', '朝昼夜', '共通', 45.0, 0.7, 0.1, 12.0, 1.0, 0.0, 'C', 'カリウム', '', '', 'fruit', '', ''],
+['d003', 'キウイフルーツ', 'キウイフルーツ', 'd', '朝昼夜', '共通', 50.0, 1.0, 0.2, 13.0, 2.2, 0.0, 'C', 'カリウム', '', '', 'fruit', '', ''],
+['d004', 'バナナ', 'バナナ', 'd', '朝', '共通', 90.0, 1.1, 0.2, 23.0, 1.1, 0.0, 'C', 'カリウム', '', '', 'fruit,th_ill', '', ''],
+['d005', '杏仁豆腐', '杏仁豆腐', 'd', '昼夜', '中', 120.0, 3.0, 4.0, 19.0, 0.2, 0.1, 'A,B群', 'カルシウム', '', '', 'dairy,ca', '', ''],
+['d006', 'コーヒーゼリー', 'コーヒーゼリー', 'd', '昼夜', '共通', 80.0, 1.5, 0.0, 18.0, 0.0, 0.0, '', '', '', '', 'th_ill', '', ''],
+['d007', 'カスタードプリン', 'プリン', 'd', '昼夜', '洋', 150.0, 5.0, 6.0, 19.0, 0.0, 0.2, 'B群,A', 'カルシウム,鉄,マグネシウム', '', '', 'eggsoy,dairy,ca,th_ill', '', ''],
+['d008', 'バースデーケーキ', 'バースデーケーキ', 'd', '昼夜', '洋', 320.0, 5.0, 20.0, 32.0, 0.8, 0.2, 'C,B群,A', 'カリウム,カルシウム,鉄,マグネシウム', '', '', 'fruit,eggsoy,dairy,ca,th_party', '', ''],
+['d009', 'クリスマスケーキ', 'クリスマスケーキ', 'd', '昼夜', '洋', 350.0, 5.0, 22.0, 35.0, 2.0, 0.2, 'B群,A', 'カルシウム,鉄,マグネシウム', '', '', 'eggsoy,dairy,ca,th_xmas', '', ''],
+['d010', 'スイートポテト', 'スイートポテト', 'd', '昼夜', '洋', 190.0, 3.0, 7.0, 30.0, 2.5, 0.1, 'A,C,K,B群', 'カリウム,カルシウム,鉄,マグネシウム', '', '', 'veg,dairy,eggsoy,ca', '', ''],
+['d011', '白玉ぜんざい', '白玉ぜんざい', 'd', '昼夜', '和', 260.0, 6.0, 1.0, 57.0, 4.0, 0.2, '', '', '', '', '', '', ''],
+['d012', 'みたらし団子', 'みたらし団子', 'd', '昼夜', '和', 200.0, 3.0, 0.5, 47.0, 0.6, 0.6, 'B群', '鉄,マグネシウム', '', '', 'eggsoy', '', ''],
+['d013', 'お祝いケーキ', 'お祝いケーキ', 'd', '昼夜', '洋', 310.0, 6.0, 22.0, 22.0, 0.5, 0.4, 'B群,A', 'カルシウム,鉄,マグネシウム', '', '', 'dairy,eggsoy,ca,th_party', '', ''],
+['d014', 'ミニアップルパイ', 'ミニアップルパイ', 'd', '昼夜', '洋', 150.0, 1.5, 8.0, 18.0, 0.9, 0.2, 'C,B群,A', 'カリウム,カルシウム,鉄,マグネシウム', '', '', 'fruit,dairy,eggsoy,ca', '', ''],
+['d015', '濃厚ホットココア', 'ココア', 'd', '朝昼夜', '洋', 180.0, 7.0, 8.0, 21.0, 2.0, 0.2, 'A,B群', 'カルシウム', '', '', 'dairy,ca,th_xmas', '', ''],
+['d016', 'バナナミルクスムージー', 'スムージー', 'd', '朝昼', '洋', 190.0, 6.0, 5.0, 32.0, 2.0, 0.2, 'C,A,B群', 'カリウム,カルシウム', '', '', 'fruit,dairy,ca,th_ill', '', ''],
+['d017', 'いちご', 'いちご', 'd', '朝昼夜', '共通', 35.0, 0.9, 0.1, 9.0, 1.4, 0.0, 'C', 'カリウム', '', '', 'fruit', '', ''],
+['d018', 'パイナップル', 'パイナップル', 'd', '朝昼夜', '共通', 80.0, 0.8, 0.2, 20.0, 2.0, 0.0, 'C', 'カリウム', '', '', 'fruit', '', ''],
+['d019', 'はちみつヨーグルト', 'はちみつヨーグルト', 'd', '朝昼夜', '共通', 100.0, 4.0, 3.0, 15.0, 0.0, 0.1, 'A,B群', 'カルシウム', '', '', 'dairy,ca,th_ill', '', ''],
+['d020', 'クリームソーダ', 'クリームソーダ', 'd', '昼夜', '洋', 210.0, 2.0, 5.0, 40.0, 0.0, 0.1, 'A,B群', 'カルシウム', '', '', 'dairy,ca,th_party', '', ''],
+['d021', '米麹甘酒', '甘酒', 'd', '朝昼夜', '和', 115.0, 2.0, 0.3, 27.0, 0.6, 0.1, '', '', '', '', 'th_ill,th_ny', '', ''],
+['d022', 'りんご', 'りんご', 'd', '朝昼夜', '共通', 75.0, 0.2, 0.3, 20.0, 2.0, 0.0, 'C', 'カリウム', '', '', 'fruit,th_ill', '', ''],
+['d023', 'オレンジ', 'オレンジ', 'd', '朝昼夜', '共通', 65.0, 1.2, 0.2, 16.0, 1.5, 0.0, 'C', 'カリウム', '', '', 'fruit', '', ''],
+['d024', 'プレーンヨーグルト', 'プレーンヨーグルト', 'd', '朝昼夜', '共通', 60.0, 3.6, 3.0, 4.9, 0.0, 0.1, 'A,B群', 'カルシウム', '', '', 'dairy,ca,th_ill', '', ''],
+['d025', 'フルーツゼリー', 'フルーツゼリー', 'd', '朝昼夜', '洋', 80.0, 0.5, 0.0, 20.0, 0.5, 0.0, 'C', 'カリウム', '', '', 'fruit,th_ill', '', ''],
+['d026', 'ミルクプリン', 'ミルクプリン', 'd', '朝昼夜', '洋', 130.0, 4.0, 5.0, 18.0, 0.0, 0.1, 'A,B群', 'カルシウム', '', '', 'dairy,ca,th_ill', '', ''],
+['d027', '焼き芋', '焼き芋', 'd', '朝昼夜', '和', 190.0, 1.7, 0.3, 45.0, 4.0, 0.0, 'A,C,K', 'カリウム', '', '', 'veg,th_ill', '', ''],
+['d028', '大学芋', '大学芋', 'd', '昼夜', '和', 240.0, 2.0, 8.0, 41.0, 3.0, 0.3, 'A,C,K', 'カリウム', '', '', 'veg', '', ''],
+['d029', 'わらび餅', 'わらび餅', 'd', '昼夜', '和', 150.0, 2.0, 1.0, 34.0, 1.0, 0.1, 'B群', '鉄,マグネシウム', '', '', 'eggsoy', '', ''],
+['d030', 'ひとくち羊羹', '羊羹', 'd', '昼夜', '和', 115.0, 1.5, 0.1, 28.0, 1.0, 0.0, '', '', '', '', '', '', ''],
+['d031', '季節のフルーツ', '季節のフルーツ', 'd', '朝昼夜', '共通', 70.0, 0.7, 0.2, 18.0, 1.5, 0.0, 'C', 'カリウム', '', '', 'fruit', '', ''],
+['d032', 'サツマイモのレモン煮', 'サツマイモのレモン煮', 'd', '昼夜', '和', 125.0, 1.0, 0.2, 31.0, 2.5, 0.0, 'A,C,K', 'カリウム', '', '', 'veg,fruit', '', ''],
+['d033', 'カボチャの茶巾絞り', 'カボチャの茶巾絞り', 'd', '昼夜', '和', 100.0, 1.5, 0.3, 24.0, 2.5, 0.0, 'A,C,K', 'カリウム', '', '', 'veg', '', ''],
+['d034', 'りんごのコンポート', 'りんごのコンポート', 'd', '朝昼夜', '洋', 100.0, 0.2, 0.2, 26.0, 1.5, 0.0, 'C', 'カリウム', '', '', 'fruit,th_ill', '', ''],
+['d035', '黒ごまプリン', '黒ごまプリン', 'd', '昼夜', '中', 160.0, 5.0, 9.0, 16.0, 1.0, 0.1, 'A,B群', 'カルシウム', '', '', 'dairy,ca,th_ill', '', ''],
+['d036', 'ミニ中華風蒸しカステラ', '中華風蒸しカステラ', 'd', '朝昼夜', '中', 140.0, 4.0, 5.0, 21.0, 0.5, 0.2, 'B群', '鉄,マグネシウム', '', '', 'eggsoy', '', ''],
+['b001', '煎茶', '煎茶', 'b', '朝昼夜', '和', 2.0, 0.2, 0.0, 0.3, 0.0, 0.0, '', '', '', '', 'th_ny', '', ''],
+['b002', 'ほうじ茶', 'ほうじ茶', 'b', '朝昼夜', '和', 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, '', '', '', '', '', '', ''],
+['b003', '麦茶', '麦茶', 'b', '朝昼夜', '和', 2.0, 0.0, 0.0, 0.5, 0.0, 0.0, '', '', '', '', '', '', ''],
+['b004', '玄米茶', '玄米茶', 'b', '朝昼夜', '和', 2.0, 0.0, 0.0, 0.5, 0.0, 0.0, '', '', '', '', '', '', ''],
+['b005', '無調整豆乳', '無調整豆乳', 'b', '朝昼夜', '和', 90.0, 7.0, 5.0, 4.0, 0.5, 0.0, 'B群', '鉄,マグネシウム', '', '', 'eggsoy', '', ''],
+['b006', '黒豆茶', '黒豆茶', 'b', '朝昼夜', '和', 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 'B群', '鉄,マグネシウム', '', '', 'eggsoy,th_ny', '', ''],
+['b007', 'カフェオレ', 'カフェオレ', 'b', '朝', '洋', 80.0, 4.0, 4.5, 6.0, 0.0, 0.1, 'A,B群', 'カルシウム', '', '', 'dairy,ca', '', ''],
+['b008', 'アールグレイティー', 'アールグレイティー', 'b', '朝昼夜', '洋', 2.0, 0.0, 0.0, 0.5, 0.0, 0.0, '', '', '', '', '', '', ''],
+['b009', 'ロイヤルミルクティー', 'ロイヤルミルクティー', 'b', '朝昼夜', '洋', 140.0, 5.0, 6.0, 16.0, 0.0, 0.2, 'A,B群', 'カルシウム', '', '', 'dairy,ca,th_xmas', '', ''],
+['b010', 'ダージリンティー', 'ダージリンティー', 'b', '朝昼夜', '洋', 2.0, 0.0, 0.0, 0.5, 0.0, 0.0, '', '', '', '', '', '', ''],
+['b011', 'ジャスミン茶', 'ジャスミン茶', 'b', '朝昼夜', '中', 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, '', '', '', '', '', '', ''],
+['b012', '烏龍茶', '烏龍茶', 'b', '朝昼夜', '中', 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, '', '', '', '', '', '', ''],
+['b013', 'プーアル茶', 'プーアル茶', 'b', '朝昼夜', '中', 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, '', '', '', '', '', '', ''],
+['b014', 'ブラックコーヒー', 'ブラックコーヒー', 'b', '朝昼夜', '共通', 5.0, 0.3, 0.0, 0.9, 0.0, 0.0, '', '', '', '', '', '', ''],
+['b015', 'オレンジジュース', 'オレンジジュース', 'b', '朝', '共通', 85.0, 1.4, 0.2, 20.0, 0.2, 0.0, 'C', 'カリウム', '', '', 'fruit', '', ''],
+['b016', '牛乳', '牛乳', 'b', '朝', '共通', 130.0, 6.8, 7.8, 9.9, 0.0, 0.2, 'A,B群', 'カルシウム', '', '', 'dairy,ca', '', ''],
+['b017', 'リンゴジュース', 'リンゴジュース', 'b', '朝昼夜', '共通', 95.0, 0.2, 0.2, 24.0, 0.2, 0.0, 'C', 'カリウム', '', '', 'fruit', '', ''],
+['b018', 'トマトジュース', 'トマトジュース', 'b', '朝昼夜', '共通', 40.0, 2.0, 0.3, 8.0, 1.5, 0.0, 'A,C,K', 'カリウム', '', '', 'veg', '', ''],
+['b019', 'レモン水', 'レモン水', 'b', '朝昼夜', '共通', 3.0, 0.0, 0.0, 0.8, 0.0, 0.0, 'C', 'カリウム', '', '', 'fruit,th_ill', '', ''],
+['b020', '白湯', '白湯', 'b', '朝昼夜', '共通', 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, '', '', '', '', 'th_ill', '', ''],
+['b021', '炭酸水', '炭酸水', 'b', '朝昼夜', '共通', 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, '', '', '', '', 'th_party', '', ''],
+['b022', 'ルイボスティー', 'ルイボスティー', 'b', '朝昼夜', '共通', 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, '', '', '', '', 'th_ill', '', ''],
+['b023', 'ホットミルク', 'ホットミルク', 'b', '朝昼夜', '共通', 130.0, 6.8, 7.8, 9.9, 0.0, 0.2, 'A,B群', 'カルシウム', '', '', 'dairy,ca,th_ill', '', ''],
+['b024', '野菜ジュース', '野菜ジュース', 'b', '朝昼夜', '共通', 60.0, 2.0, 0.4, 13.0, 2.0, 0.2, 'A,C,K', 'カリウム', '', '', 'veg', '', ''],
+['m107', '彩りおせちの盛り合わせ', 'おせち', 'm', '朝昼夜', '和', 380.0, 18.0, 12.0, 50.0, 5.0, 3.0, 'A,C,K,B群,D', 'カリウム,鉄,マグネシウム', '', '良質なたんぱく質', 'sea,eggsoy,veg,alc,th_ny', '', ''],
+['j049', 'お出汁香るすまし雑煮', 'お雑煮', 'j', '朝昼', '和', 230.0, 8.0, 3.0, 42.0, 1.5, 1.6, 'A,C,K,B群,D', 'カリウム', '', '', 'chicken,veg,sea,th_ny', 'soup', ''],
+['s078', '紅白なます', '紅白なます', 's', '朝昼夜', '和', 45.0, 0.5, 0.1, 10.0, 1.5, 0.5, 'A,C,K', 'カリウム', '', '', 'veg,fruit,th_ny', '', ''],
+['s079', 'ふんわり伊達巻', '伊達巻', 's', '朝昼夜', '和', 120.0, 8.0, 5.0, 11.0, 0.0, 0.6, 'B群,D', '鉄,マグネシウム', '', '', 'eggsoy,sea,alc,th_ny', '', ''],
+['s080', 'つやつや黒豆煮', '黒豆', 's', '朝昼夜', '和', 100.0, 5.0, 3.0, 14.0, 3.0, 0.1, 'B群', '鉄,マグネシウム', '', '', 'eggsoy,th_ny', '', ''],
+['s085', '栗きんとん', '栗きんとん', 's', '朝昼夜', '和', 160.0, 1.0, 0.3, 38.0, 2.0, 0.0, 'A,C,K', 'カリウム', '', '', 'veg,th_ny', '', ''],
+['s081', '味わい数の子', '数の子', 's', '朝昼夜', '和', 40.0, 6.0, 1.0, 1.0, 0.0, 0.8, 'D,B群', 'マグネシウム', 'DHA,EPA', '', 'sea,th_ny', '', ''],
+['s082', 'カリッと田作り', '田作り', 's', '朝昼夜', '和', 70.0, 6.0, 1.0, 9.0, 0.0, 0.4, 'D', 'カルシウム', '', '', 'sea,ca,th_ny', '', ''],
+['s083', 'ふっくら昆布巻き', '昆布巻き', 's', '朝昼夜', '和', 70.0, 4.0, 1.0, 11.0, 2.0, 1.0, 'K', 'カリウム,カルシウム', '', '', 'sea,veg,th_ny', '', ''],
+['s084', '紅白かまぼこ', '紅白かまぼこ', 's', '朝昼夜', '和', 50.0, 6.0, 0.5, 5.0, 0.0, 1.2, '', '', '', '', 'sea,th_ny', '', ''],
+['m108', '海老のうま煮', '海老のうま煮', 'm', '朝昼夜', '和', 120.0, 18.0, 1.0, 8.0, 0.5, 1.2, 'B群', '亜鉛', '', '良質なたんぱく質', 'sea,alc,th_ny', '', '']
+];
+const mk=a=>({id:a[0],name:a[1],short:a[2]||a[1],cat:a[3],times:a[4],style:a[5],kcal:+a[6],p:+a[7],f:+a[8],c:+a[9],fib:+a[10],salt:+a[11],vit:sp(a[12]),min:sp(a[13]),oth:sp(a[14]),pt:a[15]||'',tags:sp(a[16]),grp:a[17]||'',kw:sp(a[18]),custom:false});
+const MEAT={m01:'sea',m02:'chicken',m03:'beef,pork',m04:'pork',m05:'sea',m06:'sea',m07:'sea',m08:'eggsoy,pork',m09:'eggsoy,pork',m10:'chicken',m11:'sea',m12:'eggsoy,pork',m13:'beef',m14:'sea',m15:'eggsoy',m16:'beef,pork',r08:'chicken',s01:'eggsoy',s02:'eggsoy',s03:'eggsoy',s04:'sea',s08:'eggsoy',s11:'eggsoy',s12:'eggsoy',s16:'chicken',j01:'eggsoy',j02:'sea',j03:'eggsoy',j05:'pork',j06:'eggsoy',j10:'eggsoy'};
+const FIL={
+ m:[['beef','牛肉'],['pork','豚肉'],['chicken','鶏肉'],['sea','魚介'],['eggsoy','卵・大豆'],['nopork','ハラル向け']],
+ r:[['rice','ご飯もの'],['bread','パン'],['ippin','一品料理'],['nopork','ハラル向け']],
+ s:[['veg','野菜'],['salad','サラダ'],['eggsoy','卵・大豆'],['sea','魚介'],['chicken','鶏肉'],['nopork','ハラル向け']],
+ j:[['miso','味噌汁'],['soup','スープ'],['veg','具だくさん'],['nopork','ハラル向け']],
+ d:[['fruit','果物'],['dairy','乳製品'],['sweet','スイーツ']],
+ b:[['tea','お茶'],['coffee','コーヒー'],['dairy','乳製品'],['juice','ジュース']]
+};
+const FP={rice:d=>d.grp==='rice',bread:d=>d.grp==='bread',salad:d=>d.grp==='salad',miso:d=>d.grp==='miso',soup:d=>d.grp==='soup',sweet:d=>!d.tags.includes('fruit'),tea:d=>/茶/.test(d.name),coffee:d=>/コーヒー|カフェ/.test(d.name),juice:d=>/ジュース/.test(d.name),nopork:d=>!d.tags.includes('pork')&&!d.tags.includes('alc')};
+const MLAB={beef:'牛肉',pork:'豚肉',chicken:'鶏肉',sea:'魚介',eggsoy:'卵・大豆'};
+const MKW={beef:['牛肉','牛'],pork:['豚肉','豚'],chicken:['鶏肉','鶏'],sea:['魚介','魚','シーフード']};
+const addMeat=d=>{Object.keys(MKW).forEach(k=>{if(d.tags.includes(k))MKW[k].forEach(w=>{if(!d.kw.includes(w))d.kw.push(w)})});return d};
+const IPPIN=[];
+const ALC=['m02','m04','m05','m06','m13','m14','m16','s06','s08','s09','s16'];
+const THX={th_party:{b:/^(オレンジジュース|リンゴジュース|炭酸水|ジャスミン茶|烏龍茶|アールグレイティー|ダージリンティー)$/,j:/ポタージュ|ミネストローネ|コンソメ|クラムチャウダー/},th_xmas:{b:/^(ロイヤルミルクティー|アールグレイティー|ダージリンティー|カフェオレ|オレンジジュース|リンゴジュース|炭酸水)$/}};
+const BASE=RAW.map(mk).map(d=>{for(const k in THX){const r=THX[k][d.cat];if(r&&r.test(d.short)&&!d.tags.includes(k))d.tags.push(k)}if(/^(たこ焼き|すき焼き|天ぷら盛り合わせ)$/.test(d.short))d.tags=d.tags.filter(t=>t!=='th_party');if(d.short==='ピザトースト'||d.short==='豆腐ステーキ')d.tags=d.tags.filter(t=>t!=='th_party'&&t!=='th_xmas');{const o=d.short==='クリスマスケーキ'?'th_xmas':/^(お祝いケーキ|バースデーケーキ)$/.test(d.short)?'th_party':d.short==='おせち'?'none':/^(お雑煮|伊達巻|紅白なます|栗きんとん|数の子|田作り|昆布巻き|紅白かまぼこ|海老のうま煮)$/.test(d.short)?'th_ny':'';if(o)d.only=o}if(/^(すき焼き|豚しゃぶ|クリームシチュー|ビーフシチュー)$/.test(d.short)){d.cat='r';d.grp='';d.tags.push('ippin');if(/シチュー/.test(d.short))d.tags.push('soupy')}return d}).map(d=>{const t=MEAT[d.id];if(t)d.tags.push(...t.split(','));if(ALC.includes(d.id))d.tags.push('alc');if(d.cat==='r'&&/うどん|ラーメン|そば|そうめん|茶漬け|雑炊|がゆ|鍋|おでん|ポトフ|スンドゥブ|タンメン|担々麺|冷や汁/.test(d.short))d.tags.push('soupy');if(IPPIN.includes(d.id)||(d.cat==='r'&&/丼|ラーメン|うどん|そば|そうめん|パスタ|カレー|ハヤシ|ナポリタン|オムライス|炒飯|焼きそば|ビーフン|ピザ|ドリア|グラタン|リゾット|お好み焼き|鍋|おでん|ポトフ|スンドゥブ|冷やし中華|タンメン|担々麺|天津飯|バーガー|手巻き寿司|ちらし寿司|たこ焼き/.test(d.short)))d.tags.push('ippin');return addMeat(d)});
+const KEY='kondate-gen-v1';
+let pendSlot=null;
+let S=null,ALL=[],DM=new Map(),tab='kondate',ctx=null,pend=null,savedChar='',pendAdd=null,tt=0,hist=[],lastReq=null;
+const tmode={朝:false,昼:false,夜:false};let etext={};
+const sigOf=(pl,t)=>pl.meals[t].map(x=>x.id||'').join(',');
+function parseEd(txt){
+ const o={items:[],ev:[]};let sec='';
+ for(const raw of unwrap(txt).split('\n')){
+  const l=raw.trim();
+  if(/^【.*献立】$/.test(l)){sec='items';continue}
+  if(l.startsWith('【総合評価')){sec='ev';continue}
+  if(l.startsWith('【')){sec='other';continue}
+  if(sec==='items'&&l.startsWith('・'))o.items.push(l.slice(1).trim());
+  else if(sec==='ev'&&l)o.ev.push(l);
+  for(const [k,lab] of [['kcal','総カロリー'],['p','たんぱく質'],['f','脂質'],['c','炭水化物'],['fib','食物繊維'],['salt','食塩相当量']]){const m=l.match(new RegExp('^'+lab+'[：:]\\s*([\\d.]+)'));if(m)o[k]=+m[1]}
+  const m=l.match(/^PFCバランス[：:]\s*(\d+)\s*[：:]\s*(\d+)\s*[：:]\s*(\d+)/);if(m){o.P=+m[1];o.F=+m[2];o.C=+m[3]}
+ }
+ return o;
+}
+function edInfo(t,pl){const e=etext[pl.id+t];if(!e||e.sig!==sigOf(pl,t))return null;return parseEd(e.text)}
+function calcE(t,pl){const r=calc(t,pl);if(!r)return r;const pe=edInfo(t,pl);if(!pe)return r;const o=Object.assign({},r);['kcal','p','f','c','fib','salt','P','F','C'].forEach(k=>{if(typeof pe[k]==='number'&&isFinite(pe[k]))o[k]=pe[k]});if(pe.ev.length)o.ev=pe.ev;o.pe=pe;return o}
+function outText(t,pl){const e=etext[pl.id+t];return e&&e.sig===sigOf(pl,t)?e.text:wrap(text(t,pl))}
+const unwrap=v=>String(v).replace(/^\s*~~~\n?/,'').replace(/\n?~~~\s*$/,'');
+let curT=(h=>h<10?'朝':h<16?'昼':'夜')(new Date().getHours());
+const LOCK=on=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="2"/><path d="${on?'M8 11V8a4 4 0 0 1 8 0v3':'M8 11V8a4 4 0 0 1 7.6-1.8'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+
+const P=()=>S.plots.find(p=>p.id===S.cur)||S.plots[0];
+const matchKw=(d,k)=>{const n=norm(k);return !!n&&[d.name,d.short,...d.kw].some(x=>norm(x).includes(n))};
+const today=()=>{const n=new Date();return `${n.getFullYear()}/${n.getMonth()+1}/${n.getDate()}`};
+function rebuild(){S.custom.forEach(addMeat);ALL=BASE.concat(S.custom);DM=new Map(ALL.map(d=>[d.id,d]))}
+function load(){try{const t=localStorage.getItem(KEY);if(t){const o=JSON.parse(t);if(o&&Array.isArray(o.plots)&&o.plots.length)return o}}catch(e){}return null}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function commit(){store();render()}
+const svText=s=>String(s.text||'').replace(/^【[朝昼夜]の献立】/,'【献立】');
+function fitPv(el){(el?[el.parentElement]:document.querySelectorAll('.pvw')).forEach(w=>{const ta=w&&w.firstElementChild;if(!ta)return;ta.style.height='auto';ta.style.height=(ta.scrollHeight+4)+'px';w.style.height=Math.ceil(ta.offsetHeight*.76)+'px'})}
+const TIPS={
+ app:['献立ジェネレーター','AIチャットのロールプレイで、キャラに出す献立を作るツールです。リクエストを入れて、足りない分はおまかせで埋め、コピーしてチャットに貼ります。入力したデータはこの端末のブラウザの中にだけ保存されます。'],
+ plot:['プロット','作らなくてもそのまま使えます。プロットを作ると、キャラ・献立・保存した献立が分かれます。タップで別のプロットに切り替えられます。'],
+ chars:['キャラ','プロットごとに登録できます。タップで選んだキャラの好物が出やすくなり、苦手なものは出なくなります。何人でも選べます。'],
+ req:['リクエスト','キャラに頼まれた料理を入れます。「甘い卵焼き、焼き鮭、味噌汁」のように読点で区切ると、まとめて固定して、足りない分をおまかせで埋めます。'],
+ meal:['入れ替えと固定','料理をタップすると別の料理に入れ替えられます。鍵マークで固定した料理は、おまかせを押しても変わりません。右上の鉛筆マークを押すと、コピーされる形のまま全文を確認・編集できます。'],
+ pfc:['PFCバランス','たんぱく質・脂質・炭水化物からとるエネルギーの割合です。数値はすべて1人前の概算です。'],
+ vol:['ボリューム','「軽め」は品数を減らしてカロリー控えめの料理、「ガッツリ」は食べ応えのある料理が出やすくなります。今の献立はそのままなので、おまかせを押すと反映されます。'],
+ ev:['総合評価','献立の内容から自動で作られる紹介文です。食べるキャラの好物が入っていると、そのことも書き添えます。鉛筆マークから自由に書き換えられます。'],
+ nut:['栄養の内訳','1人前のたんぱく質・脂質・炭水化物・食物繊維・食塩相当量の目安と、含まれる主なビタミン・ミネラルです。数値はすべて概算です。'],
+ style:['系統','和食・洋食・中華を指定すると、その系統の料理を中心に組み立てます。「夜食・体調不良」「お祝い・パーティー」「クリスマス」「お正月」は朝昼夜に分けず、その場面に合う献立を1つ作ります。「一品料理」は丼・麺・カレーなどが主役の昼・夜の献立（朝はふだんの献立）で、ボリュームが軽めなら一品だけ、ふつうは汁物付き、ガッツリは副菜とデザートも付きます。'],
+ view:['テキストで編集','鉛筆マークを押すと、コピーされる形のまま全体を確認できます。その場で文章を直して、直した内容でコピーすることもできます。'],
+ likes:['好物と苦手','料理名の一部で判定します（例：卵焼き、鮭、ピーマン）。献立画面でキャラを選ぶと反映されます。'],
+ saved:['保存した献立','献立カードの「献立を保存」で追加できます。プロットごとに分かれていて、「コピー」でそのまま貼り付けられます。メモも残せます。'],
+ dish:['料理データ','見つからない料理は自分で追加できます。栄養の値は空欄でも、量の目安からだいたいの値が入ります。']
+};
+const TIP=k=>`<button class="tip" data-act="tip" data-k="${k}" aria-label="${TIPS[k][0]}の説明を見る"></button>`;
+function showTip(b){if(b.dataset.k==='app'){openGuide();return}const t=TIPS[b.dataset.k];if(!t)return;openM(`<h3>${t[0]}</h3><p class="tiptx">${t[1]}</p>`)}
+function curTheme(){return S.theme==='dark'?'dark':'light'}
+function applyTheme(){document.documentElement.setAttribute('data-mode',curTheme());const b=$('#thm');if(b){const d=curTheme()==='dark';b.textContent=d?'ライト':'ダーク';b.setAttribute('aria-label',d?'ライトモードにする':'ダークモードにする')}}
+function snap(){const pl=P();hist.push({pid:pl.id,meals:JSON.parse(JSON.stringify(pl.meals))});if(hist.length>30)hist.shift()}
+const canUndo=()=>hist.some(h=>h.pid===S.cur);
+function undo(){const pl=P(),k=hist.map(h=>h.pid).lastIndexOf(pl.id);if(k<0){toast('戻せる操作がありません');return}pl.meals=hist[k].meals;hist.splice(k,1);commit();toast('ひとつ前に戻しました')}
+function nagDue(){const has=S.custom.length||S.plots.some(p=>p.saved.length||p.chars.some(c=>!c.sample));return !!has&&Date.now()-Math.max(S.lastBk||0,S.created||0,S.snooze||0)>7*864e5}
+function bestMatch(term,t,pl){
+ const n=norm(term);if(!n)return null;let bs=0,top=[];
+ const pickIn=list=>{const c=ALL.filter(d=>list.includes(d.short));if(!c.length)return null;const ct=c.filter(d=>tIn(d,t));const cc=ct.length?ct:c;return cc[Math.floor(Math.random()*cc.length)]};
+ const strip=x=>x.replace(/^(甘い|あまい|甘め|しょっぱい|熱々の?|あつあつの?|温かい|あったかい|冷たい|手作りの?|特製の?|ふわふわの?|ふんわり|とろとろの?|大盛りの?|具だくさんの?|いつもの|好きな|お母さんの|母の|ママの)/,'');
+ const SYN={卵焼き:['厚焼き卵','だし巻き卵'],玉子焼き:['厚焼き卵','だし巻き卵'],たまご焼き:['厚焼き卵','だし巻き卵'],甘い卵焼き:['厚焼き卵'],甘い玉子焼き:['厚焼き卵'],だし巻き:['だし巻き卵'],焼き鮭:['鮭の塩焼き'],焼鮭:['鮭の塩焼き'],鮭:['鮭の塩焼き'],焼き魚:['鮭の塩焼き','鯖の塩焼き','あじの開き','秋刀魚の塩焼き'],ご飯:['白米'],ごはん:['白米'],白ご飯:['白米'],ライス:['白米'],お米:['白米'],おにぎり:['塩むすびと梅おにぎり','鮭おにぎり','ツナマヨおにぎり'],味噌汁:['豆腐とわかめの味噌汁','大根と豆腐の味噌汁','玉ねぎと油揚げの味噌汁','あさりの味噌汁'],みそ汁:['豆腐とわかめの味噌汁','大根と豆腐の味噌汁','玉ねぎと油揚げの味噌汁'],お味噌汁:['豆腐とわかめの味噌汁','大根と豆腐の味噌汁','玉ねぎと油揚げの味噌汁'],からあげ:['唐揚げ'],から揚げ:['唐揚げ'],ぎょうざ:['焼き餃子'],ハンバーグ:['和風ハンバーグ','デミグラスハンバーグ','煮込みハンバーグ','チーズハンバーグ'],サラダ:['グリーンサラダ','キャベツとトマトのサラダ','ポテトサラダ'],パン:['ロールパン','食パン','バタートースト'],トースト:['バタートースト'],お茶:['煎茶','ほうじ茶','麦茶'],緑茶:['煎茶'],紅茶:['ダージリンティー','アールグレイティー'],コーヒー:['ブラックコーヒー'],珈琲:['ブラックコーヒー'],ミルク:['牛乳'],目玉焼き:['目玉焼き'],スクランブルエッグ:['スクランブルエッグとソーセージ'],カレー:['ビーフカレー','チキンカレー','キーマカレー'],カレーライス:['ビーフカレー','チキンカレー'],ラーメン:['醤油ラーメン','味噌ラーメン','塩ラーメン','豚骨ラーメン'],パスタ:['ミートソースパスタ','カルボナーラパスタ','ナポリタン'],スパゲッティ:['ミートソースパスタ','ナポリタン'],漬物:['白菜の浅漬け','きゅうりのぬか漬け','たくあん'],お漬物:['白菜の浅漬け','きゅうりのぬか漬け','たくあん'],フルーツ:['季節のフルーツ'],果物:['季節のフルーツ'],ケーキ:['お祝いケーキ'],納豆ご飯:['納豆'],おかゆ:['白がゆ','卵がゆ','鶏がゆ'],お粥:['白がゆ','卵がゆ','鶏がゆ'],雑炊:['卵雑炊','梅雑炊'],チャーハン:['炒飯'],焼き飯:['炒飯'],やきめし:['炒飯'],ポテサラ:['ポテトサラダ'],トンカツ:['とんかつ'],カツ:['とんかつ'],コロッケ:['牛肉コロッケ'],生姜焼き:['生姜焼き'],焼肉:['牛肉と玉ねぎの甘辛炒め'],ステーキ:['牛ステーキ'],刺身:['刺身盛り合わせ'],お刺身:['刺身盛り合わせ'],天ぷら:['天ぷら盛り合わせ'],うどん:['きつねうどん','肉うどん','卵とじうどん'],そば:['ざるそば','天ぷらそば'],お蕎麦:['ざるそば','天ぷらそば'],コンソメスープ:['野菜コンソメスープ'],スープ:['野菜コンソメスープ','コーンポタージュ','卵の中華スープ'],ヨーグルト:['プレーンヨーグルト','はちみつヨーグルト'],ジュース:['オレンジジュース','リンゴジュース'],水:['白湯'],牛乳:['牛乳']};
+ {const nx=norm(strip(term));if(!ALL.some(d=>norm(d.short)===n||norm(d.name)===n))for(const x of [n,nx]){for(const k in SYN){if(norm(k)===x){const d=pickIn(SYN[k]);if(d)return d}}}}
+ for(const d of ALL){const names=[d.name,d.short,...d.kw].map(norm);let sc=names.some(x=>x===n)?10:names.some(x=>x.includes(n))?5:0;if(!sc)continue;if(tIn(d,t))sc+=2;if(pl.style&&d.style===pl.style)sc+=1;if(sc>bs){bs=sc;top=[d]}else if(sc===bs)top.push(d)}
+ if(top.length)return top[Math.floor(Math.random()*top.length)];
+ const n2=norm(strip(term));if(n2&&n2!==n){const r=bestMatch(n2,t,pl);if(r)return r}
+ const bg=x=>{const a=[];for(let i=0;i<x.length-1;i++)a.push(x.slice(i,i+2));return a};
+ const tb=bg(n2||n);if(tb.length<1)return null;let best=null,bv=0;
+ for(const d of ALL){for(const nm of [d.short,d.name]){const b=bg(norm(nm));if(!b.length)continue;const hit=tb.filter(g=>b.includes(g)).length;const v=2*hit/(tb.length+b.length)+(tIn(d,t)?.02:0);if(v>bv){bv=v;best=d}}}
+ return bv>=.5?best:null;
+}
+function request(t,txt){
+ const pl=P(),terms=String(txt||'').split(/[、,，・\n]+|\s+/).map(x=>x.trim()).filter(Boolean);
+ if(!terms.length){toast('料理名を入れてください');return}
+ snap();const miss=[];
+ for(const term of terms){const d=bestMatch(term,t,pl);if(d)addLocked(t,d.id);else miss.push(term)}
+ fill(t);lastReq={t,miss};curT=t;commit();
+ toast(miss.length?`${terms.length-miss.length}品を入れました`:`${terms.length}品を入れて、残りをおまかせしました`,true);
+}
+function toast(m,u){const el=$('#toast');el.innerHTML=`<span>${esc(m)}</span>`+(u&&canUndo()?'<button class="tundo" data-act="undo">戻す</button>':'');el.classList.toggle('act',!!u);el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on','act'),u?5000:2400)}
+
+function normPlot(p){
+ p=p&&typeof p==='object'?p:{};
+ const meals={};
+ ALLT.forEach(t=>{meals[t]=Array.isArray(p.meals&&p.meals[t])?p.meals[t].filter(x=>x&&CAT[x.c]).map(x=>({c:x.c,id:typeof x.id==='string'?x.id:null,lk:!!x.lk})):[]});
+ const strs=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'):[];
+ return {id:typeof p.id==='string'?p.id:uid(),name:String(p.name||'名前のないプロット').slice(0,60),style:STYLES.some(x=>x[0]===p.style)?p.style:'',vol:['light','heavy'].includes(p.vol)?p.vol:'',
+  chars:(Array.isArray(p.chars)?p.chars:[]).filter(c=>c&&typeof c==='object').map(c=>({id:typeof c.id==='string'?c.id:uid(),name:String(c.name||'名前なし').slice(0,40),likes:sp(c.likes),dislikes:sp(c.dislikes),ng:sp(c.ng),sample:!!c.sample})),
+  active:strs(p.active),meals,
+  saved:(Array.isArray(p.saved)?p.saved:[]).filter(s=>s&&typeof s==='object').map(s=>({id:typeof s.id==='string'?s.id:uid(),t:TIMES.includes(s.t)?s.t:'朝',date:String(s.date||''),items:strs(s.items),chars:strs(s.chars),text:String(s.text||''),memo:String(s.memo||'').slice(0,500)}))};
+}
+function normDish(d){
+ d=d&&typeof d==='object'?d:{};
+ const n=k=>Math.max(0,+d[k]||0);
+ return {id:typeof d.id==='string'&&d.id.startsWith('u')?d.id:'u'+uid(),name:String(d.name||'').slice(0,80)||'名前のない料理',short:String(d.short||d.name||'').slice(0,30),cat:CAT[d.cat]?d.cat:'s',times:String(d.times||'').replace(/[^朝昼夜]/g,'')||'朝昼夜',style:['和','洋','中','共通'].includes(d.style)?d.style:'共通',
+  kcal:n('kcal'),p:n('p'),f:n('f'),c:n('c'),fib:n('fib'),salt:n('salt'),vit:sp(d.vit),min:sp(d.min),oth:sp(d.oth),pt:String(d.pt||'').slice(0,40),tags:sp(d.tags),grp:String(d.grp||''),kw:sp(d.kw),custom:true};
+}
+const NONE='none';
+const nonePlot=()=>normPlot({id:NONE,name:'プロットなし'});
+function seed(){return {v:1,cur:NONE,custom:[],plots:[nonePlot()]}}
+const plotOpts=pl=>S.plots.map(p=>`<option value="${esc(p.id)}"${p.id===pl.id?' selected':''}>${p.id===NONE?'プロットなし':esc(p.name)}</option>`).join('');
+const isNone=pl=>pl&&pl.id===NONE;
+const pname=pl=>isNone(pl)?'プロットなし':pl.name;
+
+/* ---------- 献立づくり ---------- */
+function pickW(arr){const tot=arr.reduce((s,x)=>s+x.w,0);let r=Math.random()*tot;for(const x of arr){r-=x.w;if(r<=0)return x.d}return arr[arr.length-1].d}
+const TPLI={light:['r','b'],'':['r','j','b'],heavy:['r','s','j','d','b']};
+const TPLILL=['r','s','j','d','b'];
+const THEMES={ill:{tag:'th_ill',label:'夜食・体調不良',t:'夜食・体調不良'},party:{tag:'th_party',label:'お祝い・パーティー',t:'お祝い'},xmas:{tag:'th_xmas',label:'クリスマス',t:'クリスマス'},ny:{tag:'th_ny',label:'お正月',t:'お正月'}};
+const TT=pl=>THEMES[pl.style]?[THEMES[pl.style].t]:TIMES;
+const ct=()=>{const th=THEMES[P().style];return th?th.t:curT};
+const STYLES=[['','おまかせ'],['和','和食'],['洋','洋食'],['中','中華'],['一品','一品料理'],['ill','夜食・体調不良'],['party','お祝い・パーティー'],['xmas','クリスマス'],['ny','お正月']];
+const tplFor=(pl,t)=>t==='夜食・体調不良'?['r','b']:t==='お正月'?(pl.vol==='light'?['m','s','s','j','b']:pl.vol==='heavy'?['m','m','s','s','s','s','j','b']:['m','s','s','s','s','j','b']):t==='お祝い'?(pl.vol==='light'?['m','r','d','b']:pl.vol==='heavy'?['m','m','r','j','d','b']:['m','r','j','d','b']):TSL.includes(t)?(pl.vol==='light'?TPLL['夜']:pl.vol==='heavy'?TPL['夜']:['m','r','s','s','j','d','b']):pl.style==='一品'&&t!=='朝'?TPLI[pl.vol||'']:(pl.vol==='light'?TPLL:TPL)[t];
+function initMeal(pl,t){if(!pl.meals[t].length)pl.meals[t]=tplFor(pl,t).map(c=>({c,id:null,lk:false}));return pl.meals[t]}
+const ordSort=m=>m.sort((a,b)=>CORD.indexOf(a.c)-CORD.indexOf(b.c));
+const SETS={
+ お祝い:[
+  {n:'洋風ホームパーティー',w:3,s:[['m','ローストチキン/唐揚げ/海老フライ/チーズハンバーグ'],['m','ローストチキン/唐揚げ/海老フライ/チーズハンバーグ','H'],['r','マルゲリータピザ/ミックスピザ/照り焼きチキンピザ/チーズピザ'],['s','フライドポテト/シーザーサラダ/カプレーゼ/コールスロー','N'],['j','コーンポタージュ/ミネストローネ/クラムチャウダー','N'],['d','お祝いケーキ'],['b','オレンジジュース/リンゴジュース/炭酸水']]},
+  {n:'記念日ディナー',w:2,s:[['m','ローストビーフ/牛ステーキ'],['m','ハーブチキン/海老フライ','H'],['r','ガーリックライス/きのこリゾット/海老ドリア/バゲット'],['s','カプレーゼ/シーザーサラダ/マッシュポテト','N'],['j','かぼちゃのポタージュ/じゃがいものポタージュ/野菜コンソメスープ/カブのポタージュ','N'],['d','お祝いケーキ'],['b','アールグレイティー/ダージリンティー/炭酸水']]},
+  {n:'和風のお祝い膳',w:2,s:[['m','刺身盛り合わせ'],['m','唐揚げ/鶏の照り焼き','H'],['r','ちらし寿司/手巻き寿司/いくら丼/海鮮丼'],['s','茶碗蒸し','N'],['j','はまぐりのお吸い物/鶏のお吸い物/きのこのお吸い物','N'],['d','お祝いケーキ'],['b','煎茶/ほうじ茶/玄米茶']]},
+  {n:'すき焼きでお祝い',w:1,s:[['m','すき焼き'],['m','刺身盛り合わせ','H'],['r','白米'],['s','茶碗蒸し','N'],['d','お祝いケーキ'],['b','煎茶/ほうじ茶/烏龍茶']]},
+  {n:'韓国風パーティー',w:1,s:[['m','チーズタッカルビ/ヤンニョムチキン/サムギョプサル/プルコギ'],['m','チーズタッカルビ/ヤンニョムチキン/サムギョプサル/プルコギ','H'],['r','ビビンバ丼'],['s','チャプチェ/ほうれん草のナムル/白菜キムチ','N'],['j','わかめスープ/牛肉わかめスープ','N'],['d','お祝いケーキ'],['b','烏龍茶/炭酸水']]},
+  {n:'たこ焼きパーティー',w:1,s:[['r','たこ焼き'],['r','お好み焼き','H'],['m','唐揚げ','N'],['s','フライドポテト/枝豆','N'],['d','お祝いケーキ'],['b','烏龍茶/炭酸水/リンゴジュース']]}],
+ クリスマス:[
+  {n:'チキンのクリスマスディナー',w:3,s:[['m','ローストチキン/ハーブチキン'],['m','ローストビーフ','H'],['r','バゲット/ガーリックライス/ロールパン'],['s','シーザーサラダ/カプレーゼ/コールスロー'],['s','マッシュポテト/人参のグラッセ/ミニポテトグラタン/フライドポテト','N'],['j','コーンポタージュ/かぼちゃのポタージュ/ブロッコリーのポタージュ/クラムチャウダー','N'],['d','クリスマスケーキ'],['b','ロイヤルミルクティー/アールグレイティー/ダージリンティー/炭酸水']]},
+  {n:'ローストビーフのディナー',w:2,s:[['m','ローストビーフ/牛ステーキ'],['m','ハーブチキン','H'],['r','ガーリックライス/きのこリゾット/バゲット'],['s','カプレーゼ/シーザーサラダ'],['s','マッシュポテト/人参のグラッセ','N'],['j','野菜コンソメスープ/じゃがいものポタージュ/ミネストローネ','N'],['d','クリスマスケーキ'],['b','アールグレイティー/ダージリンティー/炭酸水']]},
+  {n:'シチューの夜',w:2,s:[['m','クリームシチュー/ビーフシチュー'],['m','ローストチキン/ハーブチキン','H'],['r','バゲット/ロールパン'],['s','シーザーサラダ/カプレーゼ/コールスロー'],['s','人参のグラッセ/ミニポテトグラタン','N'],['d','クリスマスケーキ'],['b','ロイヤルミルクティー/カフェオレ/アールグレイティー']]},
+  {n:'ピザでクリスマスパーティー',w:2,s:[['r','マルゲリータピザ/ミックスピザ/照り焼きチキンピザ/チーズピザ'],['m','ローストチキン/唐揚げ'],['m','ハーブチキン/海老フライ','H'],['s','フライドポテト/シーザーサラダ/カプレーゼ','N'],['j','コーンポタージュ/クラムチャウダー/ミネストローネ','N'],['d','クリスマスケーキ'],['b','炭酸水/オレンジジュース/リンゴジュース']]},
+  {n:'グラタンのクリスマス',w:1,s:[['r','海老ドリア/マカロニグラタン'],['m','ハーブチキン/ローストチキン'],['m','ローストビーフ','H'],['s','シーザーサラダ/カプレーゼ/コールスロー','N'],['j','野菜コンソメスープ/ミネストローネ','N'],['d','クリスマスケーキ'],['b','ロイヤルミルクティー/アールグレイティー/炭酸水']]}]
+};
+Object.values(SETS).forEach(a=>a.forEach(P=>P.s.forEach(sl=>sl[1]=sl[1].split('/'))));
+function fillSet(t,targets,exclude){
+ const pl=P(),m=pl.meals[t],act=pl.chars.filter(c=>pl.active.includes(c.id));
+ const bad=d=>act.some(c=>c.dislikes.concat(c.ng).some(k=>matchKw(d,k)));
+ const likeN=d=>act.filter(c=>c.likes.some(k=>matchKw(d,k))).length;
+ const by=n=>BASE.find(d=>d.short===n);
+ const keepX=(targets?m.filter(x=>!targets.includes(x)):m.filter(x=>x.lk)).filter(x=>DM.get(x.id));
+ const keepD=keepX.map(x=>DM.get(x.id));
+ const fits=(Pn,ds)=>ds.every(d=>Pn.s.some(sl=>sl[1].includes(d.short)));
+ let cs=SETS[t].filter(Pn=>fits(Pn,keepD));if(!cs.length)cs=SETS[t];
+ const Pn=pickW(cs.map(d=>({d,w:d.w})));
+ const v=pl.vol||'',slots=Pn.s.filter(sl=>!sl[2]||(sl[2]==='N'&&v!=='light')||(sl[2]==='H'&&v==='heavy'));
+ const choose=(sl,used)=>{const o=sl[1].map(by).filter(d=>d&&!used.has(d.id)&&!bad(d)&&d.id!==exclude);return o.length?pickW(o.map(d=>({d,w:1+3*likeN(d)}))):null};
+ if(!targets){
+  const used=new Set(keepD.map(d=>d.id)),rest=[...keepX],out=[];
+  for(const sl of slots){const i=rest.findIndex(x=>sl[1].includes(DM.get(x.id).short));if(i>=0){rest[i].c=sl[0];out.push(rest[i]);rest.splice(i,1);continue}const d=choose(sl,used);if(d){used.add(d.id);out.push({c:sl[0],id:d.id,lk:false})}}
+  pl.meals[t]=ordSort(out.concat(rest));return;
+ }
+ const used=new Set(m.map(x=>x.id).filter(Boolean));
+ for(const x of targets){const nm=[...new Set(cs.flatMap(Q=>Q.s.filter(sl=>sl[0]===x.c).flatMap(sl=>sl[1])))];let d=choose([x.c,nm],used);
+  if(!d&&!x.id){const o=ALL.filter(e=>e.cat===x.c&&!used.has(e.id)&&!bad(e)&&e.id!==exclude&&!e.only);d=o.length?o[Math.floor(Math.random()*o.length)]:null}
+  if(d){used.add(d.id);x.id=d.id}}
+}
+function fill(t,targets,exclude){
+ if(SETS[t]){initMeal(P(),t);return fillSet(t,targets,exclude)}
+ const pl=P(),m=initMeal(pl,t);
+ if(!targets){const need={};tplFor(pl,t).forEach(c=>need[c]=(need[c]||0)+1);for(const c of CORD){const n=need[c]||0;for(let k=m.filter(x=>x.c===c).length;k<n;k++)m.push({c,id:null,lk:false});let extra=m.filter(x=>x.c===c).length-n;for(let i=m.length-1;i>=0&&extra>0;i--){if(m[i].c===c&&!m[i].lk){m.splice(i,1);extra--}}}}
+ const tg=targets||m.filter(x=>!x.lk||!DM.get(x.id));
+ const other=new Set();(TSL.includes(t)?[]:TIMES).filter(o=>o!==t).forEach(o=>pl.meals[o].forEach(x=>x.id&&other.add(x.id)));
+ const act=pl.chars.filter(c=>pl.active.includes(c.id));
+ const bad=d=>act.some(c=>c.dislikes.concat(c.ng).some(k=>matchKw(d,k)));
+ const likeN=d=>act.filter(c=>c.likes.some(k=>matchKw(d,k))).length;
+ const keep=m.filter(x=>!tg.includes(x)&&DM.get(x.id)).map(x=>DM.get(x.id));
+ const ids=new Set(keep.map(d=>d.id)),grps=new Set(keep.map(d=>d.grp).filter(Boolean));
+ const ip=pl.style==='一品'&&TIMES.includes(t)&&t!=='朝',th=Object.values(THEMES).find(x=>x.t===t),sf=th?({お正月:'和',クリスマス:'洋'})[t]||'':['和','洋','中'].includes(pl.style)?pl.style:'';
+ const PG={洋:{w:5,m:/^(ローストビーフ|ローストチキン|牛ステーキ|チーズハンバーグ|海老フライ|唐揚げ|ハムステーキ)$/,r:/^(マルゲリータピザ|ミックスピザ|照り焼きチキンピザ|チーズピザ|海老ドリア|きのこリゾット|ガーリックライス|たこ焼き)$/,j:/ポタージュ|ミネストローネ|コンソメ|クラムチャウダー/},和:{w:3,m:/^(刺身盛り合わせ|唐揚げ)$/,r:/^(ちらし寿司|手巻き寿司|海鮮丼|いくら丼|すき焼き)$/,j:/^(はまぐりのお吸い物|鶏のお吸い物|きのこのお吸い物|とろろ昆布のお吸い物)$/,b:/^(煎茶|ほうじ茶|玄米茶|烏龍茶)$/},韓:{w:2,m:/^(チーズタッカルビ|ヤンニョムチキン|サムギョプサル)$/,r:/^(ビビンバ丼)$/,j:/^(わかめスープ|牛肉わかめスープ)$/,b:/^(烏龍茶|炭酸水|オレンジジュース|リンゴジュース)$/}};
+ let pg=null;if(t==='お祝い'){const ks=Object.keys(PG);const k=ks.find(k=>keep.some(d=>PG[k].m.test(d.short)||PG[k].r.test(d.short)));pg=PG[k||(()=>{let r=Math.random()*10;for(const k of ks){r-=PG[k].w;if(r<0)return k}return '洋'})()]}
+ let style=sf||(keep.find(d=>d.cat==='m'&&d.style!=='共通')||{}).style||'';
+ let prot=keep.reduce((s,d)=>s+d.p,0),veg=keep.some(d=>d.tags.includes('veg'));
+ const avg={};CORD.forEach(c=>{const a=ALL.filter(d=>d.cat===c&&d.kcal>0);avg[c]=a.length?a.reduce((x,d)=>x+d.kcal,0)/a.length:1});
+ const volW=d=>{if(!pl.vol)return Math.pow(1/Math.max(.2,(d.kcal||1)/avg[d.cat]),1);const r=Math.max(.2,(d.kcal||1)/avg[d.cat]);return pl.vol==='light'?Math.pow(1/r,5):Math.pow(r,0.6)};
+ for(const x of [...tg].sort((a,b)=>CORD.indexOf(a.c)-CORD.indexOf(b.c))){
+  const stw=d=>t==='クリスマス'&&x.c==='m'&&/シチュー$/.test(d.short);
+  const base=ALL.filter(d=>(d.cat===x.c||stw(d))&&(!d.only||(th&&th.tag===d.only))&&d.id!==exclude&&!ids.has(d.id)&&!(d.grp&&grps.has(d.grp))&&!bad(d)&&!(/梅/.test(d.short)&&[...ids].some(i=>/梅/.test((DM.get(i)||{short:''}).short))));
+  if(x.c==='b'&&!th){const rd=[...ids].map(i=>DM.get(i)).find(d=>d&&d.cat==='r');if(rd&&rd.grp!=='bread'&&(rd.style!=='洋'||/丼|ご飯|米|おにぎり|がゆ|雑炊/.test(rd.short))){const tc=base.filter(d=>/茶$/.test(d.short));if(tc.length)base.splice(0,base.length,...tc)}}
+  {const cur=[...ids].map(i=>DM.get(i)).filter(Boolean),md=cur.find(d=>d.cat==='m'),rd=cur.find(d=>d.cat==='r');
+   const brd=d=>d.grp==='bread'||(d.style==='洋'&&d.cat==='r'&&!/丼|ご飯|米|おにぎり|がゆ|雑炊|ライス/.test(d.short));
+   let f=null;if(!th&&x.c==='r'&&md&&md.style!=='洋'&&md.style!=='共通')f=d=>!brd(d);
+   else if(!th&&'sjd'.includes(x.c)&&rd&&brd(rd))f=d=>d.style!=='和'&&d.style!=='中'&&!/梅干し|漬け|たくあん|納豆|おひたし|キムチ|ザーサイ|ナムル|海苔|きんぴら|ひじき|冷奴|煮|味噌|赤だし|お吸い物|すまし|汁|和え|おろし|田楽|しりしり|おかか/.test(d.short);
+   if(f){const fb=base.filter(f);if(fb.length)base.splice(0,base.length,...fb)}}
+  const fresh=d=>x.c==='r'||x.c==='b'||!other.has(d.id);
+  if(x.c==='j'&&!x.lk&&[...ids].some(i=>(DM.get(i)||{tags:[]}).tags.includes('soupy'))){x.del=true;continue}
+  const need1=ip&&x.c==='r'?(d=>d.tags.includes('ippin')):(()=>true);
+  const tries=[d=>need1(d)&&tIn(d,t)&&fresh(d)&&(!sf||d.style===sf||d.style==='共通'),d=>need1(d)&&tIn(d,t)&&fresh(d),d=>need1(d)&&tIn(d,t),d=>need1(d),d=>tIn(d,t)&&fresh(d),d=>tIn(d,t),()=>true];
+  let c=[];for(const f of tries){c=base.filter(f);if(c.length)break}
+  let sgF=0;if(th){const sg=({クリスマス:{d:/^クリスマスケーキ$/},お祝い:Object.assign({d:/^お祝いケーキ$/},pg?{m:pg.m,r:pg.r,j:pg.j,...(pg.b?{b:pg.b}:{})}:{}),お正月:{s:/^(伊達巻|黒豆|紅白なます|栗きんとん|数の子|田作り|昆布巻き|紅白かまぼこ)$/,j:/^お雑煮$/,b:/^(煎茶|ほうじ茶|玄米茶|黒豆茶)$/},'夜食・体調不良':{r:/がゆ$|^(卵とじうどん|きつねうどん|鍋焼きうどん)$/,b:/^ほうじ茶$/}})[t];const sds=sg&&sg[x.c]&&!x.lk?ALL.filter(d=>d.cat===x.c&&sg[x.c].test(d.short)&&!bad(d)&&!ids.has(d.id)&&d.id!==exclude):[];if(t==='お正月'&&x.c==='r'){const ns=c.filter(d=>!d.tags.includes('soupy'));if(ns.length)c=ns}if(t==='お祝い'&&x.c==='m'){const mt=['beef','pork','chicken','sea'],used=[...ids].map(i=>DM.get(i)).filter(d=>d&&d.cat==='m');const nd=sds.filter(d=>!used.some(u=>mt.some(k=>u.tags.includes(k)&&d.tags.includes(k))));if(nd.length)sds.splice(0,sds.length,...nd)}if(sds.length){c=sds;sgF=1}else{const cc=c.filter(d=>d.tags.includes(th.tag));if(cc.length>=3)c=cc}}
+  if(th&&!sgF&&x.c==='r'&&t!=='夜食・体調不良'){const nn=c.filter(d=>!d.tags.includes('ippin'));if(nn.length)c=nn}
+  if(!c.length){x.id=null;continue}
+  const d=pickW(c.map(d=>{if(sgF){const l=likeN(d);return{d,w:(l?1+3*l:1)*(t==='お祝い'&&pl.vol?volW(d):1)}}let w=volW(d);if(th&&d.tags.includes(th.tag))w*=12;if(th&&d.tags.includes('ippin')&&!stw(d))w*=0.05;if(d.tags.includes('ippin')&&!ip&&!th)w*=pl.vol==='heavy'?0.12:pl.vol==='light'?0.01:0.05;const l=likeN(d);if(l)w*=1+3*l;if(style)w*=d.style===style?3:d.style==='共通'?1.6:0.25;if(x.c==='s'){if(d.p>6&&prot>=20)w*=0.3;if(!veg&&d.tags.includes('veg'))w*=2}return{d,w}}));
+  x.id=d.id;ids.add(d.id);if(d.grp)grps.add(d.grp);prot+=d.p;if(d.tags.includes('veg'))veg=true;if(!style&&(d.cat==='m'||(ip&&d.cat==='r'))&&d.style!=='共通')style=d.style;
+ }
+ for(let k=m.length-1;k>=0;k--)if(m[k].del)m.splice(k,1);
+ ordSort(m);
+}
+function addLocked(t,id){
+ const pl=P(),d=DM.get(id);if(!d)return;
+ const m=initMeal(pl,t);
+ let slot=m.find(x=>x.c===d.cat&&!x.lk);
+ if(slot){slot.id=d.id;slot.lk=true}else{slot={c:d.cat,id:d.id,lk:true};m.push(slot)}
+ const clash=m.filter(x=>x!==slot&&!x.lk&&x.id&&(x.id===d.id||(d.grp&&(DM.get(x.id)||{}).grp===d.grp)));
+ if(clash.length)fill(t,clash);
+ ordSort(m);
+}
+function calc(t,pl){
+ const ds=pl.meals[t].map(x=>DM.get(x.id)).filter(Boolean);
+ if(!ds.length)return null;
+ const s=k=>ds.reduce((a,d)=>a+(+d[k]||0),0);
+ const n={kcal:s('kcal'),p:s('p'),f:s('f'),c:s('c'),fib:s('fib'),salt:s('salt')};
+ const pe=n.p*4,fe=n.f*9,ce=n.c*4,te=pe+fe+ce||1;
+ n.P=Math.round(pe/te*100);n.F=Math.round(fe/te*100);n.C=100-n.P-n.F;
+ const uni=(k,ord)=>{const set=new Set(ds.flatMap(d=>d[k]));return ord.filter(x=>set.has(x)).concat([...set].filter(x=>!ord.includes(x)))};
+ n.vit=uni('vit',VORD);n.min=uni('min',MORD);n.oth=uni('oth',OORD);n.ds=ds;
+ n.ev=evalText(t,pl,ds,n);
+ return n;
+}
+function evalText(t,pl,ds,n){
+ const cnt={};ds.forEach(d=>{if(d.style!=='共通')cnt[d.style]=(cnt[d.style]||0)+(d.cat==='m'?3:1)});
+ const st=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]||'和';
+ const thk=Object.keys(THEMES).find(k=>THEMES[k].t===t),thm=THEMES[thk];
+ const meal=thm?({ill:'夜食',party:'お祝いのごちそう',xmas:'クリスマスディナー',ny:'お正月のごちそう'})[thk]:MEAL[st][t];
+ const hp=n.p>=35,ok=n.P>=13&&n.P<=25&&n.F>=18&&n.F<=32&&n.C>=45&&n.C<=65;
+ const L=[];
+ const sweets=ds.filter(d=>d.cat==='d'&&!d.tags.includes('fruit')).length;
+ const big=n.kcal>=600&&ds.length>=4;
+ const treat=n.kcal>=1100||(n.kcal>=900&&big&&(n.F>=38||n.C>=70||sweets>=2));
+ const hsh=ds.reduce((a,d)=>a+[...d.id].reduce((x,c)=>x+c.charCodeAt(0),0),0);
+ const pick=a=>a[hsh%a.length];
+ if(thm)L.push(thk==='ill'?(ds.some(d=>/うどん/.test(d.short))?'温かいうどんで、心も体もほっとひと息。':ds.some(d=>/がゆ/.test(d.short))?'やさしいおかゆで、胃にもたれず食べやすい一品。':'胃にやさしく、消化のよい献立。'):thk==='ny'?'お雑煮とおせちで、晴れやかなお正月の食卓に。':thk==='xmas'?'ケーキとごちそうで、聖なる夜をちょっと特別に。':'テーブルいっぱいのごちそうで、大切な日をお祝い。');
+ if(thk==='ny'){const W={海老のうま煮:'海老には長寿',黒豆:'黒豆にはまめに暮らせるように',数の子:'数の子には子孫繁栄',田作り:'田作りには五穀豊穣',昆布巻き:'昆布巻きには「よろこぶ」',伊達巻:'伊達巻には学業成就',栗きんとん:'栗きんとんには金運',紅白かまぼこ:'紅白かまぼこにはおめでたさ',紅白なます:'紅白なますには平和',ぶりの照り焼き:'ぶりには出世',ぶりの塩焼き:'ぶりには出世',ぶり大根:'ぶりには出世'};const w=ds.map(d=>W[d.short]).filter(Boolean).slice(0,2);if(w.length)L.push(w.join('、')+'の願いが込められています。')}
+ else if(n.kcal<400)L.push(`さっぱり軽めの${meal}。`);
+ else if(treat)L.push(hp?pick([`高たんぱくで食べ応えも抜群、背徳感たっぷりのごほうび${meal}。`,`がっつり高たんぱく、気分も上がるごほうび${meal}。`]):pick([`背徳感たっぷりの、ごほうび${meal}。`,`ちょっぴり背徳的で、だからこそおいしいごほうび${meal}。`,`気分が上がる、ごほうび感たっぷりの${meal}。`]));
+ else if(hp&&ok)L.push(`高たんぱくでPFCバランスの整った${meal}。`);
+ else if(hp)L.push(`高たんぱくで食べ応えのある${meal}。`);
+ else if(ok)L.push(`PFCバランスの整った${meal}。`);
+ else if(n.F>32)L.push(`満足感たっぷりの${meal}。`);
+ else if(n.C>65)L.push(`炭水化物でしっかりエネルギーを補給できる${meal}。`);
+ else L.push(`やさしい味わいの${meal}。`);
+ const seen=new Set(),pts=ds.filter(d=>d.pt).sort((a,b)=>(a.cat==='r')-(b.cat==='r')).filter(d=>!seen.has(d.pt)&&seen.add(d.pt)).slice(0,2);
+ if(pts.length)L.push(pts.map(d=>`${d.short}から${d.pt}`).join('、')+'を摂取。');
+ const used=new Set(pts.map(d=>d.short));
+ const ca=[...new Set(ds.filter(d=>d.tags.includes('ca')).map(d=>d.tags.includes('dairy')?'乳製品':d.short).filter(x=>!used.has(x)))].slice(0,2);
+ const veg=ds.some(d=>d.tags.includes('veg')),fr=ds.some(d=>d.tags.includes('fruit'));
+ const vf=veg&&fr?'野菜と果物で食物繊維やビタミンも確保':veg?'野菜で食物繊維やビタミンも確保':fr?'果物でビタミンも補給':'';
+ if(ca.length&&vf)L.push(`${ca.join('と')}でカルシウムを補い、${vf}。`);
+ else if(ca.length)L.push(`${ca.join('と')}でカルシウムを補給。`);
+ else if(vf)L.push(vf+'。');
+ const fav=[];pl.chars.filter(c=>pl.active.includes(c.id)).forEach(c=>{const seen=new Set();c.likes.forEach(k=>{if(fav.length<4&&!seen.has(k)&&ds.some(d=>matchKw(d,k))){seen.add(k);fav.push(`${c.name}の好物の${k}`)}})});
+ if(fav.length)L.push(fav.join('、')+'も入っています。');
+ const lunch=t==='夜'&&pl.meals['昼'].some(x=>DM.get(x.id));
+ L.push(thm?({ill:'遅い時間や、体調がすぐれない日にもぴったりの献立。',party:'みんなで囲みたい、特別な日の献立。',xmas:'聖夜を彩る、心まで温まる献立。',ny:'新しい一年が、よい年になりますように。'})[thk]:treat?pick(TREAT[t]):lunch?'昼食との栄養バランスにも配慮した献立。':n.kcal>=700?CLB[t]:n.kcal<500?'軽めで胃にやさしい献立。':CLM[t]);
+ return L;
+}
+function text(t,pl){
+ const r=calc(t,pl);if(!r)return '';
+ const nut=[r.vit.length?'ビタミン'+r.vit.join('・'):'',r.min.join('・'),r.oth.join('・')].filter(Boolean);
+ return `【${t}の献立】\n${r.ds.map(d=>'・'+d.name).join('\n')}\n\n【栄養評価／1人前・概算】\n総カロリー：${Math.round(r.kcal/10)*10}kcal\nたんぱく質：${Math.round(r.p)}g\n脂質：${Math.round(r.f)}g\n炭水化物：${Math.round(r.c)}g\nPFCバランス：${r.P}：${r.F}：${r.C}\n\n【主な栄養素】\n${nut.join('\n')}\n\n【総合評価】\n${r.ev.join('\n')}`;
+}
+
+/* ---------- 画面 ---------- */
+function mealCard(pl,t){
+ const m=pl.meals[t],r=calcE(t,pl),pe=r&&r.pe;
+ const filled=m.filter(x=>DM.get(x.id)).length,ov=pe&&pe.items.length===filled?pe.items:null;let fj=0;
+ const act=pl.chars.filter(c=>pl.active.includes(c.id));
+ const li=m.map((x,i)=>{
+  const d=DM.get(x.id);const nmv=d?(ov?ov[fj++]:d.name):'';
+  const likes=d?pl.chars.filter(c=>c.likes.some(k=>matchKw(d,k))).map(c=>`<span class="bd like">${esc(c.name)}の好物</span>`).join(''):'';
+  const bad=d?act.filter(c=>c.dislikes.concat(c.ng).some(k=>matchKw(d,k))).map(c=>`<span class="bd warn">${esc(c.name)}が苦手</span>`).join(''):'';
+  return `<li class="${x.lk?'lkd':''}"><button class="it" data-act="swap" data-t="${t}" data-i="${i}"><span class="cat c-${x.c}">${x.c==='d'?'デザート':CAT[x.c]}</span><span class="nm">${d?esc(nmv):'<span class="muted">未選択</span>'}</span>${likes||bad?`<span class="bds">${likes}${bad}</span>`:''}</button><button class="lk${x.lk?' on':''}" data-act="lock" data-t="${t}" data-i="${i}" aria-pressed="${x.lk}" aria-label="${d?esc(d.name):CAT[x.c]}を固定">${LOCK(x.lk)}</button></li>`;
+ }).join('');
+ const liX=pe&&!ov?pe.items.map(n=>`<li><div class="it st"><span class="cat">テキスト</span><span class="nm">${esc(n)}</span></div></li>`).join(''):'';
+ const nut=r?`<p class="sh">栄養バランス${TIP('pfc')}</p><div class="pfc" role="img" aria-label="PFCバランス ${r.P}対${r.F}対${r.C}"><i class="sp" style="width:${r.P}%"></i><i class="sf" style="width:${r.F}%"></i><i class="sc" style="width:${r.C}%"></i></div>
+ <p class="pfcl"><span><b class="dot sp"></b>たんぱく質 ${r.P}%</span><span><b class="dot sf"></b>脂質 ${r.F}%</span><span><b class="dot sc"></b>炭水化物 ${r.C}%</span></p>
+ <p class="sh">総合評価${TIP('ev')}</p><p class="ev">${r.ev.map(esc).join('<br>')}</p>
+ <div class="nd"><p class="sh">栄養の内訳${TIP('nut')}</p><dl class="nums">${[['たんぱく質',Math.round(r.p)+'g'],['脂質',Math.round(r.f)+'g'],['炭水化物',Math.round(r.c)+'g'],['食物繊維',Math.round(r.fib)+'g'],['食塩相当量',r.salt.toFixed(1)+'g']].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>${[r.vit.length?'ビタミン'+r.vit.join('・'):'',r.min.join('・'),r.oth.join('・')].filter(Boolean).map(x=>`<p>${esc(x)}</p>`).join('')}</div>`:'<p class="muted">上の「献立を作る」で作るか、リクエストに料理名を入れてください。</p>';
+ const miss=lastReq&&lastReq.t===t&&lastReq.miss.length?`<div class="miss"><span>見つからなかった料理</span>${lastReq.miss.map(w=>`<button data-act="newdish" data-t="${t}" data-name="${esc(w)}">「${esc(w)}」を追加</button>`).join('')}</div>`:'';
+ const ed=!!pe;
+ const edn=ed?`<div class="edn"><span>テキストで編集した内容を表示しています${ov||!pe?'':'（品数を変えたため、入れ替え・固定はできません）'}。料理を入れ替えると、編集した内容は元に戻ります</span><button class="txt" data-act="tmode" data-t="${t}">確認する</button><button class="txt" data-act="edreset" data-t="${t}">元に戻す</button></div>`:'';
+ const cacts=`<div class="cacts one"><button class="dash" data-act="addslot" data-t="${t}">＋ 品を追加</button></div>`;
+ return `<article class="meal${t===ct()?' on':''}"><header${TSL.includes(t)?' class="lng"':''}><h2>${t}の献立${TIP('meal')}</h2><span class="hr">${r?`<span class="kc">${r.pe?r.kcal:Math.round(r.kcal/10)*10}<small>kcal</small></span>`:''}${r?`<button class="pen${tmode[t]?' on':''}" data-act="tmode" data-t="${t}" aria-pressed="${!!tmode[t]}" aria-label="${tmode[t]?'テキスト編集を終える':'テキストで編集する'}">${tmode[t]?'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>':'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M13.5 7l3.5 3.5" stroke="currentColor" stroke-width="2"/></svg>'}</button>`:''}</span></header>
+ ${tmode[t]?'':` <div class="req"><div class="rlab"><label for="rq-${TK[t]}">キャラからのリクエスト</label>${TIP('req')}</div><div class="reqrow"><input class="rq" id="rq-${TK[t]}" data-t="${t}" placeholder="例：甘い卵焼き、焼き鮭" autocomplete="off" enterkeyhint="done"><button class="sec" data-act="req" data-t="${t}">入れる</button></div>${miss}</div>`}
+ ${tmode[t]?(r?(x=>`<div class="pvw"><textarea class="pv" data-t="${t}" id="pv-${TK[t]}" rows="${x.split('\n').length+1}" aria-label="${t}の献立のテキスト（編集できます）">${esc(x)}</textarea></div>`)(outText(t,pl)):'<p class="muted">まだ献立がありません。</p>'):`${edn}<ul class="items">${liX||li}</ul>
+ ${cacts}
+ ${nut}`}
+ ${tmode[t]?'':`<div class="acts cfoot dk"><button class="pri" data-act="copy" data-t="${t}"${r?'':' disabled'}>この献立をコピー</button><button class="ol" data-act="save" data-t="${t}"${r?'':' disabled'}>献立を保存</button><button class="txt" data-act="clear" data-t="${t}">この献立をクリア</button></div>`}</article>`;
+}
+const tagRow=(l,a,cls)=>`<p class="tr"><span class="lab">${l}</span>${a.length?a.map(x=>`<span class="bd ${cls}">${esc(x)}</span>`).join(''):'<span class="muted">なし</span>'}</p>`;
+const VIEWS={
+ kondate(pl){
+  const chips=!pl.chars.length?`<button class="chip cadd" data-act="cnew">＋ キャラを追加</button>`:pl.chars.map(c=>`<button class="chip${pl.active.includes(c.id)?' on':''}" data-act="act" data-id="${esc(c.id)}" aria-pressed="${pl.active.includes(c.id)}">${esc(c.name)}</button>`).join('')+(pl.chars.length<10?`<button class="chip cadd" data-act="cnew" aria-label="このプロットにキャラを追加">＋ 追加</button>`:'');
+  const days=Math.floor((Date.now()-(S.lastBk||S.created||Date.now()))/864e5);
+  const nag=nagDue()?`<div class="nag"><p>${S.lastBk?`最後のバックアップから${days}日たちました`:'まだバックアップしていません'}</p><div class="mb"><button class="pri" data-act="bkcopy">全データをコピー</button><button class="ol" data-act="snooze">あとで</button></div></div>`:'';
+  const sg=(act,cur,opts,dis)=>`<div class="sg" role="group">${opts.map(([v,l])=>`<button data-act="${act}" data-id="${v}" aria-pressed="${cur===v}"${dis&&dis.includes(v)?' disabled':''}>${l}</button>`).join('')}</div>`;
+  return `${nag}<section class="panel">
+  <div class="prow"><span class="lab">プロット${TIP('plot')}</span><div><select id="plotSel2" class="zsel" aria-label="プロットを選ぶ">${plotOpts(pl)}<option value="__new">＋ 新しいプロットを作る</option></select></div></div>
+  ${isNone(pl)?'':`<div class="prow"><span class="lab">キャラ${TIP('chars')}</span><div class="chips">${chips}</div></div>`}
+  <div class="prow"><span class="lab">系統${TIP('style')}</span><div><select id="styleSel" class="zsel" aria-label="系統を選ぶ">${STYLES.map(([v,l])=>`<option value="${v}"${(pl.style||'')===v?' selected':''}>${l}</option>`).join('')}</select></div></div>
+  <div class="prow"><span class="lab">ボリューム${TIP('vol')}</span><div>${pl.style==='ill'?sg('volSet','light',[['light','軽め'],['','ふつう'],['heavy','ガッツリ']],['','heavy']):sg('volSet',pl.vol||'',[['light','軽め'],['','ふつう'],['heavy','ガッツリ']])}</div></div>
+  ${(()=>{const t=ct(),th=THEMES[pl.style];return `<div class="pregen"><div class="regen one"><button class="sec" data-act="roll" data-t="${t}"><b>献立を作る</b><small>固定した料理は残す</small></button></div></div>`})()}
+  </section>
+  ${THEMES[pl.style]?'':`<div class="seg" role="group" aria-label="表示する食事">${TIMES.map(t=>{const r=calcE(t,pl);return `<button data-act="seg" data-t="${t}" aria-pressed="${t===curT}">${t}<small>${r?(r.pe?r.kcal:Math.round(r.kcal/10)*10)+'kcal':'未作成'}</small></button>`}).join('')}</div>`}
+  <div class="meals">${TT(pl).map(t=>mealCard(pl,t)).join('')}</div>`;
+ },
+ plot(pl){
+  const rows=pl.chars.map(c=>{const n=pl.saved.filter(x=>x.chars.includes(c.id)).length;const on=pl.active.includes(c.id);
+   return `<div class="crow"><button class="cmain" data-act="cedit" data-id="${esc(c.id)}" aria-label="${esc(c.name)}を編集"><span class="cn">${esc(c.name)}${on?'<span class="bd like">食卓</span>':''}${c.sample?'<span class="bd">サンプル</span>':''}</span><span class="cl">${c.likes.length?'<b>好物</b>'+esc(c.likes.join('、')):'<span class="muted">好物の登録なし</span>'}</span>${c.dislikes.length||c.ng.length?`<span class="cl"><b>苦手</b>${esc(c.dislikes.concat(c.ng).join('、'))}</span>`:''}</button></div>`}).join('');
+  return `<h2>プロット${TIP('plot')}</h2>
+  <section class="panel">
+  <div class="prow"><span class="lab">今のプロット</span><div><select id="plotSel2" class="zsel" aria-label="プロットを選ぶ">${plotOpts(pl)}<option value="__new">＋ 新しいプロットを作る</option></select></div></div>
+  ${isNone(pl)?`<div class="prow"><span class="lab">新規</span><div class="rowc"><button class="ol mini" data-act="plotNew">＋ プロットを作る</button></div></div>`:`<div class="prow"><span class="lab">このプロット</span><div class="rowc"><button class="ol mini" data-act="plotRen">名前を変える</button><button class="ol mini" data-act="plotNew">新しく作る</button><button class="txt" data-act="plotDel">削除</button></div></div>`}
+  </section>
+  ${isNone(pl)?'<div class="opnote"><p><b>プロットを作らなくても、そのまま献立を作れます。</b></p><p>いくつかのお話を並行して遊ぶときは、プロットを作ると、キャラ・献立・保存した献立をお話ごとに分けられます。キャラの好物や苦手も、プロットの中で登録できます。</p></div>':''}
+  ${isNone(pl)?'':`  <h2>キャラ（${pl.chars.length}/10）${TIP('likes')}</h2>${!pl.chars.length?'<p class="muted">このプロットのキャラを登録すると、献立で好物が出やすく、苦手なものが出なくなります。</p>':''}
+  <section class="panel clist">${rows}${pl.chars.length<10?'<div class="cadd2"><button class="dash" data-act="cnew">＋ キャラを追加</button></div>':''}</section>
+  ${pl.chars.length?'<p class="muted">キャラをタップすると、好物や苦手の編集・削除ができます。</p>':''}`}`;
+ },
+ more(){
+  return `<h2>設定</h2><div class="grid">
+  <button class="card navc" data-tab="dishes"><b>料理データ</b><small>料理の追加・編集（全${ALL.length}品）</small></button>
+  <button class="card navc" data-tab="backup"><b>バックアップと共有</b><small>データの書き出し・読み込み・削除</small></button>
+  <a class="card navc" href="https://marshmallow-qa.com/2droblp3iv5rjwg" target="_blank" rel="noopener"><b>作者にリクエストを送る</b><small>追加してほしい料理や機能を、マシュマロから匿名で送れます</small></a></div>`;
+ },
+ saved(pl){
+  const f=pl.chars.some(c=>c.id===savedChar)?savedChar:'';
+  const list=pl.saved;
+  const nm=ids=>ids.map(id=>(pl.chars.find(c=>c.id===id)||{}).name).filter(Boolean).map(esc).join('・');
+  return `<h2>保存した献立${TIP('saved')}</h2>
+  <div class="bknote"><p>保存した献立は、この端末のブラウザの中にだけ残ります。ブラウザのデータ削除や機種変更で消えてしまうので、ときどきバックアップしてください。</p><button class="ol" data-tab="backup">バックアップする</button></div>
+  <div class="grid">${list.map(s=>`<article class="card sv"><header><h3>${TSL.includes(s.t)?esc(s.t)+'の献立':'献立'}</h3></header>
+  <div class="memo">${s.memo?`<p>${esc(s.memo).replace(/\n/g,'<br>')}</p>`:'<p class="muted">メモはまだありません</p>'}<button class="txt" data-act="svmemo" data-id="${esc(s.id)}">${s.memo?'メモを編集':'メモを書く'}</button></div>
+  <ul class="mini">${s.text.split('\n').filter(l=>l.startsWith('・')).map(l=>`<li>${esc(l.slice(1))}</li>`).join('')}</ul>
+  <details><summary>コピー用の全文を見る</summary><pre>${esc(svText(s))}</pre></details>
+  <div class="acts"><button class="pri" data-act="svcopy" data-id="${esc(s.id)}">コピー</button><button class="txt" data-act="svdel" data-id="${esc(s.id)}">削除</button></div></article>`).join('')||'<p class="muted">保存した献立はまだありません。献立画面の下にある「献立を保存」で、ここに残せます。</p>'}</div>`;
+ },
+ dishes(){
+  return `<button class="back" data-tab="more">← 設定</button><div class="head"><h2>料理データ${TIP('dish')}</h2><button class="pri" data-act="xnew">料理を追加</button></div>
+  <div class="row" style="margin-bottom:8px"><input id="dq" placeholder="料理名で探す" autocomplete="off" style="flex:2 1 200px;width:auto" aria-label="料理名で探す"><select id="dc" style="flex:1 1 140px;width:auto" aria-label="カテゴリ"><option value="">すべて</option>${CORD.map(c=>`<option value="${c}">${CAT[c]}</option>`).join('')}</select></div>
+  <p class="muted">全${ALL.length}品（自分で追加した料理 ${S.custom.length}品）。値は1人前の概算です。</p><div id="dlist"></div>`;
+ },
+ backup(pl){
+  return `<div class="backup"><button class="back" data-tab="more">← 設定</button><h2>バックアップと共有</h2>
+  <p>データはこの端末のブラウザの中にだけ保存されます。キャッシュの削除や機種変更で消えることがあるので、ときどきバックアップしてください。</p>
+  <p class="muted">最後のバックアップ：${S.lastBk?(d=>`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`)(new Date(S.lastBk)):'まだありません'}</p>
+  <section class="bsec"><p class="sh">書き出す</p><div class="acts"><button class="pri" data-act="bkcopy">全データをコピー</button><button class="ol" data-act="bkfile">ファイルに保存</button><button class="ol" data-act="shcopy">「${esc(pl.name)}」だけを共有用にコピー</button></div><p class="muted">コピーした文字は、メモアプリなどに貼って保管できます。ファイル保存は、開いている画面によっては動かないことがあります。</p></section>
+  <section class="bsec"><p class="sh">読み込む</p><textarea id="imp" rows="5" placeholder="コピーしたデータをここに貼り付け"></textarea><div class="acts" style="margin-top:8px"><button class="sec" data-act="imp">読み込む</button><label class="filebtn">ファイルから読み込む<input type="file" id="impf" accept=".json,application/json,text/plain"></label></div><p class="muted">読み込んだプロットは、今のデータに追加されます（上書きはしません）。</p></section>
+  <section class="bsec"><p class="sh">データを消す</p><button class="txt" data-act="wipe">すべてのデータを消す</button></section></div>`;
+ }
+};
+function render(){
+ const pl=P();applyTheme();
+ const nt=tab==='dishes'||tab==='backup'?'more':tab;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===nt?'page':'false'));
+ $('#view').innerHTML=VIEWS[tab](pl);
+ if(tab==='dishes')dlist();
+ fitPv();
+ const ab=$('#abar');document.body.classList.toggle('k',tab==='kondate');
+ if(tab==='kondate'){const r=calc(ct(),pl);ab.hidden=false;ab.innerHTML=`<button class="ol" data-act="save" data-t="${ct()}"${r?'':' disabled'}>献立を保存</button><span class="cpw"><button class="pri cp" data-act="copy" data-t="${ct()}"${r?'':' disabled'}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>この献立をコピー</button></span>`}
+ else{ab.hidden=true;ab.innerHTML=''}
+}
+function sug(t,v){
+ const box=document.getElementById('sug-'+TK[t]);if(!box)return;
+ const n=v.trim();if(!n){box.innerHTML='';return}
+ const r=ALL.filter(d=>matchKw(d,n)).sort((a,b)=>tIn(b,t)-tIn(a,t)).slice(0,8);
+ box.innerHTML=r.map(d=>`<button data-act="pick" data-t="${t}" data-id="${esc(d.id)}"><span>${esc(d.name)}</span><small>${CAT[d.cat]}${tIn(d,t)?'':'（'+esc(d.times)+'向け）'}</small></button>`).join('')+`<button data-act="newdish" data-t="${t}" data-name="${esc(n)}"><span>「${esc(n)}」を新しい料理として追加</span><small>料理データに登録</small></button>`;
+}
+function dlist(){
+ const box=$('#dlist');if(!box)return;
+ const q=($('#dq')||{}).value||'',c=($('#dc')||{}).value||'';
+ const r=ALL.filter(d=>(!c||d.cat===c)&&(!q.trim()||matchKw(d,q))).sort((a,b)=>CORD.indexOf(a.cat)-CORD.indexOf(b.cat));
+ box.innerHTML=r.map(d=>`<div class="drow"><span class="dtag${d.cat==='m'?' m':''}">${d.cat==='d'?'デザート':CAT[d.cat]}</span><div><b>${esc(d.name)}</b><small>${esc(d.style)}・${esc(d.times)}${d.custom?'・自分で追加':''}<br>${Math.round(d.kcal)}kcal／P${d.p} F${d.f} C${d.c}／塩分${d.salt}g</small></div>${d.custom?`<div class="mb"><button class="ol" data-act="xedit" data-id="${esc(d.id)}">編集</button><button class="txt" data-act="xdel" data-id="${esc(d.id)}">削除</button></div>`:''}</div>`).join('')||'<p class="muted">見つかりません。</p>';
+}
+
+/* ---------- モーダル ---------- */
+let lockY=0;
+function lockScroll(on){const b=document.body;if(on){if(b.classList.contains('lock'))return;lockY=window.scrollY;b.style.top=-lockY+'px';b.classList.add('lock')}else{if(!b.classList.contains('lock'))return;b.classList.remove('lock');b.style.top='';window.scrollTo(0,lockY)}}
+function openM(h,full){$('#mbody').innerHTML=h;$('#modal').classList.toggle('full',full===true);$('#modal').classList.toggle('sheet',full==='sheet');$('#modal').hidden=false;lockScroll(true);$('.mbox').scrollTop=0}
+function openPrivacy(){openM(`<div class="guide">
+<h3 class="gt">プライバシーポリシー</h3>
+<p>「献立ジェネレーター」（以下「本ツール」）における、利用者の情報の取り扱いについて定めます。</p>
+<p class="sh">1. 入力した情報の保存先</p>
+<p>プロット、キャラクター、献立、追加した料理などの入力内容は、利用者の端末のブラウザ（ローカルストレージ）の中にだけ保存されます。作者のサーバーや第三者に送信・保存されることはありません。</p>
+<p class="sh">2. 集める情報</p>
+<p>本ツールは、会員登録やログインの機能を持たず、氏名・メールアドレスなどの個人情報を集めません。アクセス解析ツールや広告も使用していません。</p>
+<p class="sh">3. 外部サービスの利用</p>
+<ul class="glist">
+<li>文字の表示に Google Fonts を利用しています。フォントの読み込みの際、IPアドレスなどの情報が Google に送信されることがあります。</li>
+<li>本ツールを公開しているサーバーでは、ホスティング事業者によってアクセス記録（IPアドレス、閲覧日時など）が自動で保存される場合があります。</li>
+<li>本ツール内の外部リンク先での情報の取り扱いは、各サービスの規定に従います。</li>
+</ul>
+<p class="sh">4. データの削除</p>
+<p>「設定」→「バックアップと共有」の「すべてのデータを消す」、またはブラウザのサイトデータの削除で、保存された情報をすべて消せます。</p>
+<p class="sh">5. 免責</p>
+<p>栄養の値は概算で、正確さを保証するものではありません。本ツールの利用によって生じた損害について、作者は責任を負いかねます。</p>
+<p class="sh">6. 改定</p>
+<p>本ポリシーは、必要に応じて予告なく改定することがあります。改定後の内容は、本ページに掲載した時点から効力を持ちます。</p>
+<p class="muted">制定日：2026年12月21日</p>
+<div class="mb"><button class="ol" data-act="mclose">閉じる</button></div>
+</div>`,true)}
+function openGuide(){openM(`<div class="guide">
+<div class="hero">
+<div class="hc l"><p class="hb">毎回メニュー<br>考えるの<br>めんどいな…</p><img src="boy.webp" alt="" width="240" height="424"></div>
+<div class="hc r"><p class="hb pk">そんな時は<br><em>このツール！</em></p><img src="girl.webp" alt="" width="240" height="360"></div>
+<svg class="hheart" viewBox="0 0 40 36" aria-hidden="true"><path d="M20 33C9 25 3 19 3 11.5 3 6.5 7 3 11.5 3c3.6 0 6.3 2 8.5 5 2.2-3 4.9-5 8.5-5C33 3 37 6.5 37 11.5 37 19 31 25 20 33z" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+<div class="htitle"><span>AIチャット・ロールプレイ用</span><b><em>献立</em>ジェネレーター</b></div>
+</div>
+<p>AIチャットのロールプレイで、キャラに出す朝・昼・夜の献立を作るツールです。料理名だけでなく、カロリーや栄養バランス、総合評価までまとめて作り、<mark>そのままチャットに貼れる形でコピー</mark>できます。</p>
+<p class="sh">基本の使い方</p>
+<ol class="gsteps">
+<li><b>プロットとキャラを選ぶ（なくてもOK）</b><span>プロットを作らなくても使えます。プロットを作ってキャラを登録すると、一緒に食べるキャラの<mark>好物が出やすく、苦手なものは出なくなります</mark>。</span></li>
+<li><b>頼まれた料理を入れる</b><span>「リクエスト」に「甘い卵焼き、焼き鮭、味噌汁」のように<mark>読点で区切って入れる</mark>と、<mark>まとめて固定</mark>されます。</span></li>
+<li><b>献立を作る</b><span>「献立を作る」で、表示している献立をおまかせで作ります。<mark>料理をタップすると入れ替え、鍵マークで固定</mark>できます。</span></li>
+<li><b>コピーして貼る</b><span>画面下の「この献立をコピー」で、<mark>~~~で囲んだ文章</mark>がコピーされます。</span></li>
+</ol>
+<p class="sh">もっと便利に</p>
+<ul class="glist">
+<li><b>系統・ボリューム</b>　和食・洋食・中華や、軽め・ガッツリを選べます。</li>
+<li><b>テキストで編集</b>　各食の鉛筆マークで全文を直せます。<mark>直した内容のまま保存・コピー</mark>されます。</li>
+<li><b>保存した献立</b>　「保存」した献立は、キャラごとに見返したり、献立に戻したりできます。</li>
+<li><b>料理を増やす</b>　見つからない料理は「設定」→「料理データ」から追加できます。</li>
+<li><b>やり直し</b>　操作のあとに出る「戻す」で、ひとつ前に戻せます。</li>
+</ul>
+<p class="sh">データについて</p>
+<ul class="glist">
+<li>入力したデータは、<mark>この端末のブラウザの中にだけ保存</mark>されます。外部には送信されません。</li>
+<li>ブラウザのデータ削除や機種変更で消えることがあるので、「設定」→「バックアップと共有」から<mark>ときどき書き出して</mark>ください。</li>
+<li>栄養の値は1人前の概算です。ロールプレイや創作で楽しむためのもので、<mark>実際の食事管理には使わないで</mark>ください。</li>
+<li>このツールは個人が作った非公式のツールで、AIチャットサービスの運営会社とは関係ありません。</li>
+</ul>
+<p class="sh">リクエスト・感想</p>
+<div class="reqbox"><p>追加してほしい料理や機能、感想などを、<mark>匿名で</mark>作者に送れます。献立ジェネレーターについてのメッセージだと分かるように書いてもらえるとうれしいです。</p><a class="mreq" href="https://marshmallow-qa.com/2droblp3iv5rjwg" target="_blank" rel="noopener">マシュマロでリクエストを送る</a></div>
+<p class="sh">作ったひと</p>
+<div class="author"><b>清純派サキュバス</b><div class="alinks"><a href="https://x.com/__angelsuccubus" target="_blank" rel="noopener">X（@__angelsuccubus）</a><a href="https://zeta-ai.io/@AngelSuccubus" target="_blank" rel="noopener">zeta（@AngelSuccubus）</a></div></div>
+<div class="mb"><button class="pri" data-act="mclose">はじめる</button></div>
+</div>`,true)}
+function closeM(){pendSlot=null;$('#modal').hidden=true;$('#mbody').innerHTML='';ctx=null;lockScroll(false)}
+function ask(msg,fn,label){pend=fn;openM(`<h3>確認</h3><p>${esc(msg)}</p><div class="mb"><button class="danger" data-act="yes">${esc(label||'削除する')}</button><button class="ol" data-act="mclose">やめる</button></div>`)}
+function openPick(t,i,add){
+ ctx={t,i,add};const pl=P();const c=add||pl.meals[t][i].c;
+ openM(`<div class="pk"><div class="pkh"><h3>${CAT[c]}を${add?'追加':'選ぶ'}<small>${t}の献立</small></h3>
+ <input id="mq" placeholder="料理名で絞り込み" autocomplete="off" aria-label="候補を絞り込む"><div id="mfil" class="mfil"></div><p id="mfn" class="mfnote muted" hidden></p></div>
+ <div id="mlist" class="list"></div>
+ <div class="pkf">${add?'':'<button class="ol" data-act="del1">この品を外す</button>'}<button class="sec" data-act="rand1">ランダムに${add?'追加':'変える'}</button></div></div>`,'sheet');
+ mlist();
+}
+function mlist(){
+ if(!ctx||!$('#mlist'))return;
+ const pl=P(),t=ctx.t,c=ctx.add||pl.meals[t][ctx.i].c,cur=ctx.add?null:DM.get(pl.meals[t][ctx.i].id);
+ const q=($('#mq')||{}).value||'';
+ const score=d=>(tIn(d,t)?4:0)+(cur&&d.grp&&d.grp===cur.grp?2:0)+(pl.style&&d.style===pl.style?1:0);
+ const inCat=ALL.filter(d=>d.cat===c);
+ const fp=k=>FP[k]||(d=>d.tags.includes(k));
+ const avail=(FIL[c]||[]).filter(([k])=>inCat.some(fp(k))&&(k!=='nopork'||inCat.some(d=>d.tags.includes('pork'))));
+ const mf=ctx.mf||'';
+ const fb=$('#mfil');if(fb)fb.innerHTML=avail.length?[['','すべて'],...avail].map(([k,l])=>`<button class="chip${mf===k?' on':''}" data-act="mf" data-id="${k}" aria-pressed="${mf===k}">${l}</button>`).join(''):'';
+ const okF=d=>!mf||fp(mf)(d);
+ const fn=$('#mfn');if(fn){fn.hidden=mf!=='nopork';fn.textContent='豚肉と、お酒・みりんを使うことが多い料理を除いた目安です。肉のハラル認証までは判定していません。'}
+ const r=inCat.filter(d=>okF(d)&&(!q.trim()||matchKw(d,q))).sort((a,b)=>score(b)-score(a));
+ $('#mlist').innerHTML=r.map(d=>{const lk=pl.chars.filter(ch=>ch.likes.some(k=>matchKw(d,k))).map(ch=>ch.name+'の好物');return `<button class="opt${cur&&cur.id===d.id?' on':''}" data-act="set1" data-id="${esc(d.id)}"><span>${esc(d.name)}</span><small>${Math.round(d.kcal)}kcal・${esc(d.style)}・${esc(d.times)}${tIn(d,t)?'':'向け'}${lk.length?'・'+esc(lk.join('、')):''}</small></button>`}).join('')+(q.trim()?`<div class="mnew">${r.length?'':'<p>「'+esc(q.trim())+'」は料理データにありません。</p>'}<button class="${r.length?'dash':'pri'}" data-act="newslot" data-name="${esc(q.trim())}">＋「${esc(q.trim())}」を${CAT[c]}として追加</button></div>`:(r.length?'':'<p class="muted">該当する料理がありません。</p>'));
+}
+function openChar(c){
+ ctx={cid:c?c.id:null};
+ openM(`<h3>${c?'キャラを編集':'キャラを追加'}</h3><p class="muted">プロット「${esc(P().name)}」</p>
+ <label>名前<input id="cn" value="${esc(c?c.name:'')}" placeholder="例：ミナト"></label>
+ <label>好物（読点や改行で区切る）<textarea id="cl" rows="3" placeholder="例：唐揚げ、卵焼き、鮭">${esc(c?c.likes.join('、'):'')}</textarea></label>
+ <label>苦手なもの<textarea id="cd" rows="2" placeholder="例：ピーマン、納豆">${esc(c?c.dislikes.join('、'):'')}</textarea></label>
+ <label>食べられないもの（設定上のアレルギーなど）<textarea id="cg" rows="2" placeholder="例：海老">${esc(c?c.ng.join('、'):'')}</textarea></label>
+ ${c?(h=>h.length?`<p class="hit"><b>好物に当たる料理</b>${h.slice(0,6).map(d=>esc(d.name)).join('、')}${h.length>6?` ほか${h.length-6}品`:''}</p>`:'')(ALL.filter(d=>c.likes.some(k=>matchKw(d,k)))):''}
+ <div class="mb"><button class="pri" data-act="csave">保存</button><button class="ol" data-act="mclose">キャンセル</button></div>
+ ${c?`<button class="txt cdelm" data-act="cdel" data-id="${esc(c.id)}">このキャラを削除</button>`:''}`);
+}
+function openDish(d,name,cat){
+ ctx={xid:d?d.id:null};
+ const v=d||{name:name||'',short:'',cat:cat||'s',times:'朝昼夜',style:'共通',tags:[]};
+ const num=(id,l,k)=>`<label>${l}<input id="${id}" type="number" inputmode="decimal" min="0" step="0.1" value="${d?esc(d[k]):''}"></label>`;
+ openM(`<h3>${d?'料理を編集':'料理を追加'}</h3>
+ <label>料理名（献立に表示される名前）<input id="xn" value="${esc(v.name)}" placeholder="例：おばあちゃん直伝のおはぎ"></label>
+ <label>短い呼び名（総合評価の文で使います）<input id="xs" value="${esc(v.short||'')}" placeholder="例：おはぎ"></label>
+ <div class="two"><label>カテゴリ<select id="xc">${CORD.map(c=>`<option value="${c}"${v.cat===c?' selected':''}>${CAT[c]}</option>`).join('')}</select></label><label>系統<select id="xy">${['共通','和','洋','中'].map(s=>`<option${v.style===s?' selected':''}>${s}</option>`).join('')}</select></label></div>
+ <fieldset><legend>出す時間帯</legend>${TIMES.map(t=>`<label class="ck"><input type="checkbox" id="xt${TK[t]}"${v.times.includes(t)?' checked':''}>${t}</label>`).join('')}</fieldset>
+ <fieldset><legend>含まれるもの</legend>${[['veg','野菜'],['fruit','果物'],['dairy','乳製品'],['beef','牛肉'],['pork','豚肉'],['chicken','鶏肉'],['sea','魚介'],['eggsoy','卵・大豆'],['alc','お酒・みりん']].map(([k,l])=>`<label class="ck"><input type="checkbox" id="xg-${k}"${v.tags.includes(k)?' checked':''}>${l}</label>`).join('')}</fieldset>
+ <label>量の目安<select id="xz"><option value="0">軽め</option><option value="1" selected>ふつう</option><option value="2">しっかり</option></select></label>
+ <details${d?' open':''}><summary>栄養の値を自分で入れる（任意）</summary>
+ <div class="two">${num('xk','カロリー(kcal)','kcal')}${num('xp','たんぱく質(g)','p')}${num('xf','脂質(g)','f')}${num('xcb','炭水化物(g)','c')}${num('xfb','食物繊維(g)','fib')}${num('xsl','食塩相当量(g)','salt')}</div>
+ <label>ビタミン（例：A、C、K）<input id="xv" value="${d?esc(d.vit.join('、')):''}"></label>
+ <label>ミネラル（例：カルシウム、鉄）<input id="xm" value="${d?esc(d.min.join('、')):''}"></label>
+ <label>栄養のポイント（例：鉄分）<input id="xpt" value="${d?esc(d.pt):''}"></label>
+ <label>検索用のキーワード（例：ぼたもち）<input id="xkw" value="${d?esc(d.kw.join('、')):''}"></label>
+ <p class="muted">空欄の値は「量の目安」から自動で入ります。</p></details>
+ <div class="mb"><button class="pri" data-act="xsave">保存</button><button class="ol" data-act="mclose">キャンセル</button></div>`);
+}
+function saveDish(){
+ const name=$('#xn').value.trim();if(!name){toast('料理名を入れてください');return}
+ const cat=$('#xc').value,pre=PRE[cat][+$('#xz').value];
+ const val=(id,i)=>{const s=$('#'+id).value.trim();return s===''?pre[i]:Math.max(0,+s||0)};
+ const times=TIMES.filter(t=>$('#xt'+TK[t]).checked).join('')||'朝昼夜';
+ const tags=['veg','fruit','dairy','beef','pork','chicken','sea','eggsoy','alc'].filter(k=>$('#xg-'+k).checked);if(tags.includes('dairy'))tags.push('ca');
+ const min=sp($('#xm').value);if(tags.includes('dairy')&&!min.includes('カルシウム'))min.unshift('カルシウム');
+ const d=normDish({id:ctx.xid||undefined,name,short:$('#xs').value.trim()||name,cat,times,style:$('#xy').value,kcal:val('xk',0),p:val('xp',1),f:val('xf',2),c:val('xcb',3),fib:val('xfb',4),salt:val('xsl',5),vit:sp($('#xv').value),min,pt:$('#xpt').value.trim(),kw:sp($('#xkw').value),tags});
+ const i=S.custom.findIndex(x=>x.id===ctx.xid);
+ if(i>=0)S.custom[i]=d;else S.custom.push(d);
+ addMeat(d);rebuild();
+ const ps=pendSlot;
+ const t=pendAdd;pendAdd=null;closeM();
+ if(ps){snap();const m=initMeal(P(),ps.t);if(ps.add||!m[ps.i])m.push({c:d.cat,id:d.id,lk:true});else m[ps.i]={c:d.cat,id:d.id,lk:true};ordSort(m);tab='kondate';curT=ps.t;commit();toast('料理を追加して入れました',true);return}
+ if(t){snap();addLocked(t,d.id);tab='kondate';curT=t;if(lastReq&&lastReq.t===t){lastReq.miss=lastReq.miss.filter(w=>!matchKw(d,w));}}
+ commit();toast('料理を保存しました');
+}
+async function copy(txt){
+ if(!txt){toast('コピーする献立がありません');return}
+ try{await navigator.clipboard.writeText(txt);toast('コピーしました');return}catch(e){}
+ const ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+ let ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();
+ if(ok)toast('コピーしました');else openM(`<h3>コピー用テキスト</h3><p class="muted">長押しで全選択してコピーしてください。</p><textarea rows="12" readonly>${esc(txt)}</textarea>`);
+}
+const exportAll=()=>JSON.stringify({app:'kondate-gen',v:1,plots:S.plots,custom:S.custom});
+function doImport(txt){
+ let o;try{o=JSON.parse(txt)}catch(e){toast('データの形式が読み取れませんでした');return}
+ if(!o||o.app!=='kondate-gen'){toast('このツールのデータではないようです');return}
+ const ps=Array.isArray(o.plots)?o.plots:o.plot?[o.plot]:[];
+ const idmap={};
+ (Array.isArray(o.custom)?o.custom:[]).forEach(raw=>{const n=normDish(raw);const ex=S.custom.find(x=>x.id===n.id);if(ex&&JSON.stringify(ex)===JSON.stringify(n))return;if(ex){const old=n.id;n.id='u'+uid();idmap[old]=n.id}S.custom.push(n)});
+ rebuild();
+ const re=id=>idmap[id]||id;
+ ps.forEach(p=>{const n=normPlot(p);n.id=uid();ALLT.forEach(t=>n.meals[t].forEach(x=>{if(x.id)x.id=re(x.id)}));n.saved.forEach(s=>{s.items=s.items.map(re)});if(S.plots.some(x=>x.name===n.name))n.name+='（読み込み）';S.plots.push(n)});
+ if(ps.length)S.cur=S.plots[S.plots.length-1].id;
+ tab='kondate';commit();toast(`${ps.length}件のプロットを読み込みました`);
+}
+function openCPick(){ctx={cp:1};openM(`<h3>一緒に食べるキャラ</h3><p class="muted">何人でも選べます。好物が出やすくなり、苦手なものは出なくなります。</p><input id="ccq" placeholder="名前で探す" autocomplete="off" aria-label="キャラを名前で探す"><div class="mb"><button class="ol" data-act="cnone">全員外す</button><button class="ol" data-act="call">全員選ぶ</button></div><div id="clist" class="list cl"></div><div class="mb"><button class="pri" data-act="mclose">決定</button></div>`);clist()}
+function clist(){const box=$('#clist');if(!box)return;const pl=P(),q=norm(($('#ccq')||{}).value||'');const r=pl.chars.filter(c=>!q||norm(c.name).includes(q));const n=pl.active.length;
+ box.innerHTML=`<p class="muted">${n}人選択中</p>`+(r.map(c=>{const on=pl.active.includes(c.id);return `<button class="opt ck2${on?' on':''}" data-act="act" data-id="${esc(c.id)}" aria-pressed="${on}"><span>${esc(c.name)}</span><small>${c.likes.length?'好物：'+esc(c.likes.slice(0,4).join('、')):'好物の登録なし'}</small></button>`}).join('')||'<p class="muted">見つかりません。</p>')}
+function openPlotMenu(){const pl=P();ctx={pm:1};openM(`<h3>プロット</h3><div class="list cl">${S.plots.map(p=>`<button class="opt ck2${p.id===pl.id?' on':''}" data-act="plotSet" data-id="${esc(p.id)}" aria-pressed="${p.id===pl.id}"><span>${esc(p.name)}</span><small>キャラ${p.chars.length}人・保存した献立${p.saved.length}件</small></button>`).join('')}</div><div class="mb"><button class="ol" data-act="plotNew">新しいプロット</button></div>`)}
+function openPlot(mode){
+ ctx={pmode:mode};const pl=P();
+ openM(`<h3>${mode==='new'?'新しいプロット':'プロットの名前を変える'}</h3><label>プロット名<input id="pn" value="${mode==='new'?'':esc(pl.name)}" placeholder="例：学園もの・寮生活"></label><div class="mb"><button class="pri" data-act="psave">保存</button><button class="ol" data-act="mclose">キャンセル</button></div>`);
+}
+
+/* ---------- 操作 ---------- */
+document.addEventListener('click',e=>{
+ if(e.target.id==='modal'){closeM();return}
+ const b=e.target.closest('[data-act],[data-tab]');
+ if(!b)return;
+ if(b.dataset.act==='tip'){e.preventDefault();e.stopPropagation();showTip(b);return}
+ if(b.dataset.tab){tab=b.dataset.tab;render();window.scrollTo(0,0);return}
+ const a=b.dataset.act,t=b.dataset.t,i=+b.dataset.i,id=b.dataset.id,pl=P();
+ switch(a){
+  case 'mclose':closeM();break;
+  case 'yes':{const f=pend;pend=null;closeM();if(f)f();break}
+  case 'act':{pl.active=pl.active.includes(id)?pl.active.filter(x=>x!==id):pl.active.concat(id);commit();clist();break}
+  case 'cpick':openCPick();break;
+  case 'cnone':pl.active=[];commit();clist();break;
+  case 'call':pl.active=pl.chars.map(c=>c.id);commit();clist();break;
+  case 'plotSet':S.cur=id;savedChar='';TT(P()).forEach(x=>{if(!P().meals[x].length)fill(x)});closeM();commit();break;
+  case 'all':snap();TT(pl).forEach(x=>fill(x));commit();toast(THEMES[pl.style]?'おまかせで作りました':'3食をおまかせで作りました',true);break;
+  case 'undo':undo();break;
+  case 'allreset':snap();TT(pl).forEach(x=>{pl.meals[x].forEach(y=>y.lk=false);fill(x)});commit();toast(THEMES[pl.style]?'すべて作り直しました':'3食をすべて作り直しました',true);break;
+  case 'svmemo':{const sv=pl.saved.find(x=>x.id===id);if(!sv)break;ctx={svm:id};openM(`<h3>メモ</h3><p class="muted">どの場面で出した献立か、キャラの反応など、自由に書けます。</p><label>メモ<textarea id="svm" rows="5" maxlength="500" placeholder="例：初デートの翌朝に出した献立。ミナトが卵焼きをおかわり">${esc(sv.memo||'')}</textarea></label><div class="mb"><button class="ol" data-act="mclose">キャンセル</button><button class="pri" data-act="svmsave">保存</button></div>`);break}
+  case 'svmsave':{const sv=pl.saved.find(x=>x.id===(ctx&&ctx.svm));if(sv){sv.memo=$('#svm').value.trim().slice(0,500)}closeM();commit();toast('メモを保存しました');break}
+  case 'newslot':{if(!ctx)break;const c=ctx.add||P().meals[ctx.t][ctx.i].c;pendSlot={t:ctx.t,i:ctx.i,add:ctx.add};openDish(null,b.dataset.name,c);break}
+  case 'mf':if(ctx){ctx.mf=id||'';mlist()}break;
+  case 'about':openGuide();break;
+  case 'privacy':openPrivacy();break;
+  case 'volSet':if(pl.style==='ill')break;pl.vol=['light','heavy'].includes(id)?id:'';commit();toast(pl.vol?'次のおまかせから反映されます':'ふつうに戻しました');break;
+  case 'styleSet':pl.style=STYLES.some(x=>x[0]===id)?id:'';commit();toast(pl.style==='一品'?'次のおまかせから一品料理になります':'次のおまかせから反映されます');break;
+  case 'theme':S.theme=curTheme()==='dark'?'light':'dark';commit();break;
+  case 'edreset':delete etext[pl.id+t];S.etext=etext;commit();toast('編集前の文章に戻しました');break;
+  case 'tmode':tmode[t]=!tmode[t];curT=t;render();if(tmode[t])toast('テキストで編集できます');break;
+  case 'seg':curT=t;render();break;
+  case 'req':{const el=document.getElementById('rq-'+TK[t]);request(t,el?el.value:'');break}
+  case 'snooze':S.snooze=Date.now();commit();break;
+  case 'plotMenu':openPlotMenu();break;
+  case 'reset1':snap();pl.meals[t].forEach(y=>y.lk=false);fill(t);curT=TIMES.includes(t)?t:curT;commit();toast('作り直しました',true);break;
+  case 'roll':snap();fill(t);curT=t;commit();toast('献立を作りました',true);break;
+  case 'clear':snap();pl.meals[t]=[];if(lastReq&&lastReq.t===t)lastReq=null;commit();toast('クリアしました',true);break;
+  case 'lock':{const x=pl.meals[t][i];if(x){snap();x.lk=!x.lk;commit()}break}
+  case 'swap':openPick(t,i,null);break;
+  case 'addslot':ctx={t};openM(`<h3>何を追加しますか？</h3><div class="list">${CORD.map(c=>`<button class="opt" data-act="addcat" data-c="${c}">${CAT[c]}</button>`).join('')}</div>`);break;
+  case 'addcat':{const tt2=ctx&&ctx.t;if(tt2)openPick(tt2,-1,b.dataset.c);break}
+  case 'set1':{if(!ctx)break;const d=DM.get(id);if(!d)break;snap();const m=initMeal(pl,ctx.t);if(ctx.add)m.push({c:d.cat,id:d.id,lk:true});else m[ctx.i]={c:d.cat,id:d.id,lk:true};ordSort(m);closeM();commit();toast('入れ替えました',true);break}
+  case 'rand1':{if(!ctx)break;snap();const m=initMeal(pl,ctx.t);if(ctx.add){const x={c:ctx.add,id:null,lk:false};m.push(x);fill(ctx.t,[x])}else{const x=m[ctx.i];fill(ctx.t,[x],x.id)}closeM();commit();toast('入れ替えました',true);break}
+  case 'del1':{if(!ctx)break;snap();pl.meals[ctx.t].splice(ctx.i,1);closeM();commit();toast('外しました',true);break}
+  case 'pick':snap();addLocked(t,id);commit();toast('入れました',true);break;
+  case 'newdish':pendAdd=t;openDish(null,b.dataset.name);break;
+  case 'copy':copy(outText(t,pl));break;
+  case 'copyall':copy(TIMES.map(x=>wrap(text(x,pl))).filter(Boolean).join('\n\n'));break;
+  case 'save':{const ids=pl.meals[t].map(x=>x.id).filter(x=>DM.has(x));if(!ids.length)break;pl.saved.unshift({id:uid(),t,date:today(),items:ids,chars:pl.active.slice(),text:unwrap(outText(t,pl))});store();toast(etext[pl.id+t]&&etext[pl.id+t].sig===sigOf(pl,t)?'編集した内容で保存しました':'保存しました');break}
+  case 'cnew':if(pl.chars.length>=10){toast('1つのプロットに登録できるのは10人までです');break}openChar(null);break;
+  case 'cedit':openChar(pl.chars.find(c=>c.id===id));break;
+  case 'csave':{const name=$('#cn').value.trim();if(!name){toast('名前を入れてください');break}const v={name:name.slice(0,40),likes:sp($('#cl').value),dislikes:sp($('#cd').value),ng:sp($('#cg').value),sample:false};const c=pl.chars.find(x=>x.id===ctx.cid);if(c)Object.assign(c,v);else if(pl.chars.length>=10){toast('1つのプロットに登録できるのは10人までです');break}else{const nid=uid();pl.chars.push(Object.assign({id:nid},v));pl.active.push(nid)}closeM();commit();break}
+  case 'cdel':{const c=pl.chars.find(x=>x.id===id);if(c)ask(`「${c.name}」を削除しますか？保存した献立は残ります。`,()=>{pl.chars=pl.chars.filter(x=>x.id!==id);pl.active=pl.active.filter(x=>x!==id);commit()});break}
+  case 'csaved':savedChar=id;tab='saved';render();window.scrollTo(0,0);break;
+  case 'sf':savedChar=id||'';render();break;
+  case 'svcopy':{const s=pl.saved.find(x=>x.id===id);if(s)copy(wrap(svText(s)));break}
+  case 'svload':{const s=pl.saved.find(x=>x.id===id);if(!s)break;snap();{const k=Object.keys(THEMES).find(k=>THEMES[k].t===s.t);if(k)pl.style=k;else if(THEMES[pl.style])pl.style=''}curT=TIMES.includes(s.t)?s.t:curT;pl.meals[s.t]=s.items.filter(x=>DM.has(x)).map(x=>({c:DM.get(x).cat,id:x,lk:true}));ordSort(pl.meals[s.t]);etext[pl.id+s.t]={sig:sigOf(pl,s.t),text:wrap(s.text)};S.etext=etext;tab='kondate';commit();window.scrollTo(0,0);toast(`${s.t}の献立に戻しました`);break}
+  case 'svdel':ask('この献立を削除しますか？',()=>{pl.saved=pl.saved.filter(x=>x.id!==id);commit()});break;
+  case 'xnew':pendAdd=null;openDish(null,'');break;
+  case 'xedit':pendAdd=null;openDish(DM.get(id),'');break;
+  case 'xsave':saveDish();break;
+  case 'xdel':{const d=DM.get(id);if(d)ask(`「${d.name}」を料理データから削除しますか？`,()=>{S.custom=S.custom.filter(x=>x.id!==id);rebuild();commit()});break}
+  case 'bkcopy':copy(exportAll());S.lastBk=Date.now();S.snooze=0;store();if(tab==='kondate'||tab==='backup')render();break;
+  case 'shcopy':copy(JSON.stringify({app:'kondate-gen',v:1,plot:pl,custom:S.custom}));break;
+  case 'bkfile':{try{const a2=document.createElement('a');a2.href=URL.createObjectURL(new Blob([exportAll()],{type:'application/json'}));a2.download=`kondate-backup-${today().replace(/\//g,'-')}.json`;document.body.appendChild(a2);a2.click();a2.remove();S.lastBk=Date.now();store();toast('保存しました。ダウンロードされない場合は「全データをコピー」を使ってください')}catch(err){toast('この画面ではファイル保存ができません')}break}
+  case 'imp':{const v=$('#imp').value.trim();if(v)doImport(v);else toast('データを貼り付けてください');break}
+  case 'wipe':ask('すべてのプロット、キャラ、保存した献立、追加した料理を消します。元に戻せません。',()=>{S=Object.assign(seed(),{created:Date.now()});hist=[];lastReq=null;rebuild();tab='kondate';commit()},'すべて消す');break;
+  case 'plotNew':openPlot('new');break;
+  case 'plotRen':if(isNone(pl))break;openPlot('ren');break;
+  case 'psave':{const n=$('#pn').value.trim().slice(0,60);if(!n){toast('名前を入れてください');break}if(ctx.pmode==='new'){const np=normPlot({name:n});S.plots.push(np);S.cur=np.id;TT(np).forEach(x=>fill(x));tab='plot';closeM();commit();openChar(null);toast('プロットを作りました。キャラを登録しましょう');break}else pl.name=n;closeM();commit();break}
+  case 'plotDel':if(isNone(pl))break;ask(`「${pl.name}」を削除しますか？キャラや保存した献立も消えます。`,()=>{S.plots=S.plots.filter(x=>x.id!==pl.id);if(!S.plots.some(p=>p.id===NONE))S.plots.unshift(nonePlot());S.cur=NONE;commit()});break;
+ }
+});
+document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('help')&&S){S.helpClosed=!e.target.open;store()}},true);
+document.addEventListener('input',e=>{const el=e.target;if(el.classList.contains('pv')&&el.dataset.t){fitPv(el);const pl=P();etext[pl.id+el.dataset.t]={sig:sigOf(pl,el.dataset.t),text:el.value};S.etext=etext;store();return}if(el.classList.contains('q'))sug(el.dataset.t,el.value);else if(el.id==='ccq')clist();else if(el.id==='mq')mlist();else if(el.id==='dq')dlist()});
+document.addEventListener('change',e=>{
+ if(e.target.id==='styleSel'){const pl=P();pl.style=STYLES.some(x=>x[0]===e.target.value)?e.target.value:'';const th=THEMES[pl.style];if(th&&!pl.meals[th.t].length){fill(th.t);commit();toast('献立を作りました')}else{commit();toast(th?'切り替えました':'次のおまかせから反映されます')}return}
+ const el=e.target,pl=P();
+ if(el.id==='style'){pl.style=el.value;commit()}
+ else if(el.id==='plotSel2'){if(el.value==='__new'){render();openPlot('new')}else{S.cur=el.value;savedChar='';TT(P()).forEach(x=>{if(!P().meals[x].length)fill(x)});commit()}}
+ else if(el.id==='dc')dlist();
+ else if(el.id==='impf'&&el.files&&el.files[0]){el.files[0].text().then(doImport).catch(()=>toast('ファイルを読めませんでした'))}
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!$('#modal').hidden)closeM();
+ if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('rq')){e.preventDefault();request(e.target.dataset.t,e.target.value);return}
+ if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('q')){e.preventDefault();const f=document.querySelector('#sug-'+TK[e.target.dataset.t]+' button');if(f)f.click()}
+});
+
+function boot(data){
+ const o=load()||(data&&Array.isArray(data.plots)&&data.plots.length?data:null);
+ if(o){S={v:1,cur:o.cur,plots:o.plots.map(normPlot),custom:(Array.isArray(o.custom)?o.custom:[]).map(normDish),created:+o.created||Date.now(),mode:o.mode==='text'?'text':'card',helpClosed:!!o.helpClosed,seenGuide:!!o.seenGuide,etext:o.etext&&typeof o.etext==='object'?o.etext:{},theme:o.theme==='dark'||o.theme==='light'?o.theme:'',lastBk:+o.lastBk||0,snooze:+o.snooze||0};if(!S.plots.some(p=>p.id===S.cur))S.cur=S.plots[0].id;rebuild()}
+ else{S=seed();S.created=Date.now();rebuild();TIMES.forEach(t=>fill(t))}
+ if(!S.plots.some(p=>p.id===NONE))S.plots.unshift(nonePlot());
+ S.plots.forEach(pl=>ALLT.forEach(t=>{const m=pl.meals[t];if(m.length&&!m.some(x=>DM.has(x.id)))pl.meals[t]=[];else m.forEach(x=>{if(x.id&&!DM.has(x.id)){x.id=null;x.lk=false}})}));
+ {const cp=P();TT(cp).forEach(t=>{if(!cp.meals[t].length)fill(t)})}
+ etext={};for(const [k,v] of Object.entries(S.etext||{}))if(v&&typeof v.sig==='string'&&typeof v.text==='string')etext[k]=v;S.etext=etext;
+ if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(()=>S);
+ store();render();
+}
+if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(boot);else boot(window.claude&&window.claude.hot&&window.claude.hot.data||{});
+}
+</script>
+</body>
+</html>
