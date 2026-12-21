@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<meta name="theme-color" content="#15131c">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>AIチャット用 献立ジェネレーター</title>
 <meta name="claude:search" content="AIチャットのロールプレイで使う、朝・昼・夜の献立と栄養評価（カロリー、PFCバランス、総合評価）を作るツール。料理を指定して固定し、残りをおまかせで埋めたり、プロットごとにキャラクターの好物や苦手を登録したりでき、結果はコピーして貼り付けられる。白地に黒の枠線とピンク・水色の差し色で、角を斜めに切ったネオン調のカード型画面。ダークモードにも切り替えられる。献立メーカー、メニュージェネレーター。">
@@ -688,6 +689,11 @@ footer::before{content:"";position:absolute;left:0;right:0;top:-5px;height:5px;b
 .bsec{padding:4px 0 18px;border-bottom:1px dashed var(--line);margin-bottom:6px}
 .bsec:last-child{border-bottom:0}
 .bsec .sh{margin-top:14px!important}
+
+/* 引っぱったときの上下の余白も黒に（ページ本体は白のまま） */
+html,body{background:var(--band)!important}
+.top{position:relative;z-index:5}
+#view{background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax 0 -100vmax);min-height:60vh}
 </style>
 <script>
 {
