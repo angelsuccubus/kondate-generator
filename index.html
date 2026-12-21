@@ -1345,6 +1345,7 @@ function fill(t,targets,exclude){
    let f=null;if(!th&&x.c==='r'&&md&&md.style!=='洋'&&md.style!=='共通')f=d=>!brd(d);
    else if(!th&&'sjd'.includes(x.c)&&rd&&brd(rd))f=d=>d.style!=='和'&&d.style!=='中'&&!/梅干し|漬け|たくあん|納豆|おひたし|キムチ|ザーサイ|ナムル|海苔|きんぴら|ひじき|冷奴|煮|味噌|赤だし|お吸い物|すまし|汁|和え|おろし|田楽|しりしり|おかか/.test(d.short);
    if(f){const fb=base.filter(f);if(fb.length)base.splice(0,base.length,...fb)}}
+  if(!ip&&!th&&x.c==='r'){const nb=base.filter(d=>!d.tags.includes('ippin'));if(nb.length)base.splice(0,base.length,...nb)}
   const fresh=d=>x.c==='r'||x.c==='b'||!other.has(d.id);
   if(x.c==='j'&&!x.lk&&[...ids].some(i=>(DM.get(i)||{tags:[]}).tags.includes('soupy'))){x.del=true;continue}
   const need1=ip&&x.c==='r'?(d=>d.tags.includes('ippin')):(()=>true);
