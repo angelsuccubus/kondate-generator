@@ -52,7 +52,7 @@ body.k{padding-bottom:calc(126px + env(safe-area-inset-bottom))}
 }
 </style>
 <header class="top"><div class="wrap">
-<div class="trow"><div><p class="kick">AIチャット・ロールプレイ用</p><h1><span><em>献立</em>ジェネレーター</span><button class="tip" data-act="tip" data-k="app" aria-label="このツールの説明を見る"></button></h1></div><button id="thm" data-act="theme">ダーク</button></div>
+<div class="trow"><div><p class="kick">AIチャット・ロールプレイ用</p><h1><span><em>献立</em>ジェネレーター</span><button class="tip" data-act="tip" data-k="app" aria-label="このツールの説明を見る"></button></h1></div><button id="thm" data-act="theme" aria-label="ダークモードにする"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.500 14.800A8.300 8.300 0 0 1 9.200 4.500 8.300 8.300 0 1 0 19.500 14.800z" fill="currentColor"/><path d="M17 3.200l1.100 2.700 2.700 1.100-2.700 1.100L17 10.800l-1.100-2.700L13.200 7l2.700-1.100z" fill="var(--acc)"/></svg></button></div>
 </div></header>
 <nav class="tabs" aria-label="画面切り替え"><div class="wrap">
 <button data-tab="kondate">献立</button><button data-tab="plot">プロット</button><button data-tab="saved">保存した献立</button><button data-tab="more">設定</button>
@@ -1217,7 +1217,7 @@ const TIPS={
 const TIP=k=>`<button class="tip" data-act="tip" data-k="${k}" aria-label="${TIPS[k][0]}の説明を見る"></button>`;
 function showTip(b){if(b.dataset.k==='app'){openGuide();return}const t=TIPS[b.dataset.k];if(!t)return;openM(`<h3>${t[0]}</h3><p class="tiptx">${t[1]}</p>`)}
 function curTheme(){return S.theme==='dark'?'dark':'light'}
-function applyTheme(){document.documentElement.setAttribute('data-mode',curTheme());const b=$('#thm');if(b){const d=curTheme()==='dark';b.textContent=d?'ライト':'ダーク';b.setAttribute('aria-label',d?'ライトモードにする':'ダークモードにする')}}
+function applyTheme(){document.documentElement.setAttribute('data-mode',curTheme());const b=$('#thm');if(b){const d=curTheme()==='dark';b.innerHTML=d?'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.600" fill="var(--acc)"/><path d="M12 2.200v2.600M12 19.200v2.600M2.200 12h2.600M19.200 12h2.600M5.100 5.100l1.800 1.800M17.100 17.100l1.800 1.800M18.900 5.100l-1.800 1.800M6.900 17.100l-1.800 1.800" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.500 14.800A8.300 8.300 0 0 1 9.200 4.500 8.300 8.300 0 1 0 19.500 14.800z" fill="currentColor"/><path d="M17 3.200l1.100 2.700 2.700 1.100-2.700 1.100L17 10.800l-1.100-2.700L13.200 7l2.700-1.100z" fill="var(--acc)"/></svg>';b.setAttribute('aria-label',d?'ライトモードにする':'ダークモードにする')}}
 function snap(){const pl=P();hist.push({pid:pl.id,meals:JSON.parse(JSON.stringify(pl.meals))});if(hist.length>30)hist.shift()}
 const canUndo=()=>hist.some(h=>h.pid===S.cur);
 function undo(){const pl=P(),k=hist.map(h=>h.pid).lastIndexOf(pl.id);if(k<0){toast('戻せる操作がありません');return}pl.meals=hist[k].meals;hist.splice(k,1);commit();toast('ひとつ前に戻しました')}
@@ -1803,5 +1803,6 @@ function boot(data){
 if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(boot);else boot(window.claude&&window.claude.hot&&window.claude.hot.data||{});
 }
 </script>
+<script src="tools.js" data-cur="kondate"></script>
 </body>
 </html>
