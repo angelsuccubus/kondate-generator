@@ -10,6 +10,8 @@ const LIST=[
 ];
 const cur=document.currentScript&&document.currentScript.dataset.cur,h1=document.querySelector('.top h1');
 const hub=/\.github\.io$/.test(location.hostname),link=t=>hub||!t.url?'../'+t.dir+'/':t.url;
+/* アクセス計測（GoatCounter）。GitHubで公開したページだけで数える */
+if(hub){const g=document.createElement('script');g.async=true;g.dataset.goatcounter='https://angelsuccubusai.goatcounter.com/count';g.src='https://gc.zgo.at/count.js';document.head.append(g)}
 if(!h1||LIST.length<2)return;
 const css=document.createElement('style');
 css.textContent=`.gtop{display:flex;gap:6px;flex:none}
