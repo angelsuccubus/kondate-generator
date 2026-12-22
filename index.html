@@ -26,6 +26,10 @@ input,select,textarea{font-size:16px;min-height:44px;border:1px solid var(--line
 .wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
 .muted{color:var(--sub);font-size:14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.txh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:22px 0 6px}
+.txh .sh{margin:0!important}
+.txh .mini{display:inline-flex;align-items:center;gap:6px;margin:0!important;padding:4px 12px!important;flex:none}
+.txb{margin:0 0 14px;padding:10px 12px;background:var(--soft);border-left:3px solid var(--acc);font-size:13px;line-height:1.75;white-space:pre-wrap;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -1449,6 +1453,7 @@ function mealCard(pl,t){
  ${tmode[t]?(r?(x=>`<div class="pvw"><textarea class="pv" data-t="${t}" id="pv-${TK[t]}" rows="${x.split('\n').length+1}" aria-label="${t}の献立のテキスト（編集できます）">${esc(x)}</textarea></div>`)(outText(t,pl)):'<p class="muted">まだ献立がありません。</p>'):`${edn}<ul class="items">${liX||li}</ul>
  ${cacts}
  ${nut}`}
+ ${tmode[t]||!r?'':`<div class="txh"><p class="sh">コピーされる文章</p><button class="ol mini" data-act="copy" data-t="${t}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2.200"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2.200"/></svg>コピー</button></div><p class="txb">${esc(unwrap(outText(t,pl)))}</p>`}
  ${tmode[t]?'':`<div class="acts cfoot dk"><button class="pri" data-act="copy" data-t="${t}"${r?'':' disabled'}>この献立をコピー</button><button class="ol" data-act="save" data-t="${t}"${r?'':' disabled'}>献立を保存</button><button class="txt" data-act="clear" data-t="${t}">この献立をクリア</button></div>`}</article>`;
 }
 const tagRow=(l,a,cls)=>`<p class="tr"><span class="lab">${l}</span>${a.length?a.map(x=>`<span class="bd ${cls}">${esc(x)}</span>`).join(''):'<span class="muted">なし</span>'}</p>`;
@@ -1576,7 +1581,7 @@ function openGuide(){openM(`<div class="guide">
 <li><b>プロットとキャラを選ぶ（なくてもOK）</b><span>プロットを作らなくても使えます。プロットを作ってキャラを登録すると、一緒に食べるキャラの<mark>好物が出やすく、苦手なものは出なくなります</mark>。</span></li>
 <li><b>頼まれた料理を入れる</b><span>「リクエスト」に「甘い卵焼き、焼き鮭、味噌汁」のように<mark>読点で区切って入れる</mark>と、<mark>まとめて固定</mark>されます。</span></li>
 <li><b>献立を作る</b><span>「献立を作る」で、表示している献立をおまかせで作ります。<mark>料理をタップすると入れ替え、鍵マークで固定</mark>できます。</span></li>
-<li><b>コピーして貼る</b><span>画面下の「この献立をコピー」で、<mark>~~~で囲んだ文章</mark>がコピーされます。</span></li>
+<li><b>コピーして貼る</b><span>画面下の「この献立をコピー」で、<mark>~~~で囲んだ文章</mark>がコピーされます。どんな文章になるかは、献立の下の「コピーされる文章」で見られます。</span></li>
 </ol>
 <p class="sh">もっと便利に</p>
 <ul class="glist">
