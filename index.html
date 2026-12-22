@@ -26,6 +26,8 @@ input,select,textarea{font-size:16px;min-height:44px;border:1px solid var(--line
 .wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
 .muted{color:var(--sub);font-size:14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* スマホ：ページ全体は動かさず、中身だけをスクロールする（下のメニューが浮くのを防ぐ） */
+@media(max-width:899px){html{height:100%;overflow:hidden!important}body{height:100%;height:100dvh;box-sizing:border-box;overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}body.lock{position:static!important}body.lock,body:has(>.modal:not([hidden])){overflow:hidden!important}}
 .txh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:22px 0 6px}
 .txh .sh{margin:0!important}
 .txh .mini{display:inline-flex;align-items:center;gap:6px;margin:0!important;padding:4px 12px!important;flex:none}
@@ -701,6 +703,9 @@ html,body{background:var(--band)!important}
 </style>
 <script>
 {
+const MB=matchMedia('(max-width:899px)'),sBox=()=>MB.matches?document.body:document.scrollingElement;
+/* キーボードを閉じたあとに、ページ全体がずれたままになるのを戻す */
+addEventListener('focusout',()=>setTimeout(()=>{if(MB.matches&&window.scrollY)window.scrollTo(0,0)},80));
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
@@ -1543,7 +1548,7 @@ function dlist(){
 
 /* ---------- モーダル ---------- */
 let lockY=0;
-function lockScroll(on){const b=document.body;if(on){if(b.classList.contains('lock'))return;lockY=window.scrollY;b.style.top=-lockY+'px';b.classList.add('lock')}else{if(!b.classList.contains('lock'))return;b.classList.remove('lock');b.style.top='';window.scrollTo(0,lockY)}}
+function lockScroll(on){const b=document.body;if(on){if(b.classList.contains('lock'))return;lockY=sBox().scrollTop;b.style.top=-lockY+'px';b.classList.add('lock')}else{if(!b.classList.contains('lock'))return;b.classList.remove('lock');b.style.top='';sBox().scrollTo(0,lockY)}}
 function openM(h,full){$('#mbody').innerHTML=h;$('#modal').classList.toggle('full',full===true);$('#modal').classList.toggle('sheet',full==='sheet');$('#modal').hidden=false;lockScroll(true);$('.mbox').scrollTop=0}
 function openPrivacy(){openM(`<div class="guide">
 <h3 class="gt">プライバシーポリシー</h3>
@@ -1712,7 +1717,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act],[data-tab]');
  if(!b)return;
  if(b.dataset.act==='tip'){e.preventDefault();e.stopPropagation();showTip(b);return}
- if(b.dataset.tab){tab=b.dataset.tab;render();window.scrollTo(0,0);return}
+ if(b.dataset.tab){tab=b.dataset.tab;render();sBox().scrollTo(0,0);return}
  const a=b.dataset.act,t=b.dataset.t,i=+b.dataset.i,id=b.dataset.id,pl=P();
  switch(a){
   case 'mclose':closeM();break;
@@ -1759,10 +1764,10 @@ document.addEventListener('click',e=>{
   case 'cedit':openChar(pl.chars.find(c=>c.id===id));break;
   case 'csave':{const name=$('#cn').value.trim();if(!name){toast('名前を入れてください');break}const v={name:name.slice(0,40),likes:sp($('#cl').value),dislikes:sp($('#cd').value),ng:sp($('#cg').value),sample:false};const c=pl.chars.find(x=>x.id===ctx.cid);if(c)Object.assign(c,v);else if(pl.chars.length>=10){toast('1つのプロットに登録できるのは10人までです');break}else{const nid=uid();pl.chars.push(Object.assign({id:nid},v));pl.active.push(nid)}closeM();commit();break}
   case 'cdel':{const c=pl.chars.find(x=>x.id===id);if(c)ask(`「${c.name}」を削除しますか？保存した献立は残ります。`,()=>{pl.chars=pl.chars.filter(x=>x.id!==id);pl.active=pl.active.filter(x=>x!==id);commit()});break}
-  case 'csaved':savedChar=id;tab='saved';render();window.scrollTo(0,0);break;
+  case 'csaved':savedChar=id;tab='saved';render();sBox().scrollTo(0,0);break;
   case 'sf':savedChar=id||'';render();break;
   case 'svcopy':{const s=pl.saved.find(x=>x.id===id);if(s)copy(wrap(svText(s)));break}
-  case 'svload':{const s=pl.saved.find(x=>x.id===id);if(!s)break;snap();{const k=Object.keys(THEMES).find(k=>THEMES[k].t===s.t);if(k)pl.style=k;else if(THEMES[pl.style])pl.style=''}curT=TIMES.includes(s.t)?s.t:curT;pl.meals[s.t]=s.items.filter(x=>DM.has(x)).map(x=>({c:DM.get(x).cat,id:x,lk:true}));ordSort(pl.meals[s.t]);etext[pl.id+s.t]={sig:sigOf(pl,s.t),text:wrap(s.text)};S.etext=etext;tab='kondate';commit();window.scrollTo(0,0);toast(`${s.t}の献立に戻しました`);break}
+  case 'svload':{const s=pl.saved.find(x=>x.id===id);if(!s)break;snap();{const k=Object.keys(THEMES).find(k=>THEMES[k].t===s.t);if(k)pl.style=k;else if(THEMES[pl.style])pl.style=''}curT=TIMES.includes(s.t)?s.t:curT;pl.meals[s.t]=s.items.filter(x=>DM.has(x)).map(x=>({c:DM.get(x).cat,id:x,lk:true}));ordSort(pl.meals[s.t]);etext[pl.id+s.t]={sig:sigOf(pl,s.t),text:wrap(s.text)};S.etext=etext;tab='kondate';commit();sBox().scrollTo(0,0);toast(`${s.t}の献立に戻しました`);break}
   case 'svdel':ask('この献立を削除しますか？',()=>{pl.saved=pl.saved.filter(x=>x.id!==id);commit()});break;
   case 'xnew':pendAdd=null;openDish(null,'');break;
   case 'xedit':pendAdd=null;openDish(DM.get(id),'');break;
