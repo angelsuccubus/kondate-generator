@@ -700,6 +700,8 @@ footer::before{content:"";position:absolute;left:0;right:0;top:-5px;height:5px;b
 html,body{background:var(--band)!important}
 .top{position:relative;z-index:5}
 #view{background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax 0 -100vmax);min-height:60vh}
+/* ふきだしに、候補を選ぶ画面（.pk）のすき間が混ざらないように */
+.hb.pk{display:block}
 </style>
 <script>
 {
@@ -1814,6 +1816,6 @@ function boot(data){
 if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(boot);else boot(window.claude&&window.claude.hot&&window.claude.hot.data||{});
 }
 </script>
-<script src="tools.js?v=20261222b" data-cur="kondate"></script>
+<script src="tools.js?v=20261223a" data-cur="kondate"></script>
 </body>
 </html>
