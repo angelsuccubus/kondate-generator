@@ -12,7 +12,9 @@ const LIST=[
  {id:'odekake',name:'おでかけ',desc:'お祭りや水族館のチラシ',dir:'odekake-generator',url:'',
   icon:'<path d="M4 3.500L17 2l2 15.500L6 19.500Z" fill="var(--acc)"/><path d="M6.500 6.200l8.300-1M6.900 9.200l4.500-.5" stroke="#fff" stroke-width="1.700" stroke-linecap="round" fill="none"/><path d="M16.500 22c-3.200-3.600-4.600-5.600-4.600-7.700a4.600 4.600 0 0 1 9.200 0c0 2.100-1.400 4.100-4.600 7.700z" fill="var(--cy)"/><circle cx="16.500" cy="14.300" r="1.700" fill="#fff"/>'},
  {id:'madori',name:'間取り',desc:'一軒家から廃墟まで',dir:'madori-generator',url:'',
-  icon:'<rect x="2.500" y="2.500" width="19" height="19" rx="3" fill="var(--acc)"/><path d="M5.500 5.500h6v5.500h-6zM5.500 13.500h6v5h-6z" fill="#fff"/><path d="M14 5.500h4.500v7H14z" fill="var(--cy)"/><path d="M14 18.500v-3.500h4.500v3.500z" fill="#fff"/>'}
+  icon:'<rect x="2.500" y="2.500" width="19" height="19" rx="3" fill="var(--acc)"/><path d="M5.500 5.500h6v5.500h-6zM5.500 13.500h6v5h-6z" fill="#fff"/><path d="M14 5.500h4.500v7H14z" fill="var(--cy)"/><path d="M14 18.500v-3.500h4.500v3.500z" fill="#fff"/>'},
+ {id:'omikuji',name:'おみくじ',desc:'恋みくじや呪いみくじも',dir:'omikuji-generator',url:'',
+  icon:'<rect x="6.500" y="2" width="11" height="20" rx="1" fill="var(--acc)"/><rect x="9" y="4.500" width="6" height="5" fill="#fff"/><path d="M10 12.500v6M14 12.500v6" stroke="#fff" stroke-width="1.700" stroke-linecap="round"/><path d="M3.500 13.500l17-3.500v3.500l-17 3.500z" fill="var(--cy)"/>'}
 ];
 const cur=document.currentScript&&document.currentScript.dataset.cur,h1=document.querySelector('.top h1');
 const hub=/\.github\.io$/.test(location.hostname),link=t=>hub||!t.url?'../'+t.dir+'/':t.url;
