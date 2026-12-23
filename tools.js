@@ -14,7 +14,9 @@ const LIST=[
  {id:'madori',name:'間取り',desc:'一軒家から廃墟まで',dir:'madori-generator',url:'',
   icon:'<rect x="2.500" y="2.500" width="19" height="19" rx="3" fill="var(--acc)"/><path d="M5.500 5.500h6v5.500h-6zM5.500 13.500h6v5h-6z" fill="#fff"/><path d="M14 5.500h4.500v7H14z" fill="var(--cy)"/><path d="M14 18.500v-3.500h4.500v3.500z" fill="#fff"/>'},
  {id:'omikuji',name:'おみくじ',desc:'恋みくじや呪いみくじも',dir:'omikuji-generator',url:'',
-  icon:'<rect x="6.500" y="2" width="11" height="20" rx="1" fill="var(--acc)"/><rect x="9" y="4.500" width="6" height="5" fill="#fff"/><path d="M10 12.500v6M14 12.500v6" stroke="#fff" stroke-width="1.700" stroke-linecap="round"/><path d="M3.500 13.500l17-3.500v3.500l-17 3.500z" fill="var(--cy)"/>'}
+  icon:'<rect x="6.500" y="2" width="11" height="20" rx="1" fill="var(--acc)"/><rect x="9" y="4.500" width="6" height="5" fill="#fff"/><path d="M10 12.500v6M14 12.500v6" stroke="#fff" stroke-width="1.700" stroke-linecap="round"/><path d="M3.500 13.500l17-3.500v3.500l-17 3.500z" fill="var(--cy)"/>'},
+ {id:'fuko',name:'不幸の手紙',desc:'渡さないと不幸になる',dir:'fuko-generator',url:'',
+  icon:'<rect x="2" y="5" width="20" height="14.500" rx="1.500" fill="var(--acc)"/><path d="M3 6.500l9 7 9-7" fill="none" stroke="#fff" stroke-width="1.700" stroke-linejoin="round"/><circle cx="12" cy="14" r="3" fill="var(--cy)"/>'}
 ];
 const cur=document.currentScript&&document.currentScript.dataset.cur,h1=document.querySelector('.top h1');
 const hub=/\.github\.io$/.test(location.hostname),link=t=>hub||!t.url?'../'+t.dir+'/':t.url;
@@ -29,13 +31,15 @@ css.textContent=`.gtop{display:flex;gap:6px;flex:none}
 .modal.full .gbox{max-width:900px}
 .gbox h3{margin:-42px 60px 6px 0;font-size:20px!important}
 .gbox>p{margin:0 0 18px;font-size:13px;color:var(--sub)}
-.gls{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px}
-.gls a,.gls div{position:relative;display:grid;justify-items:center;align-content:center;gap:10px;min-height:200px;padding:22px 10px 16px;border:2px solid var(--frame);color:var(--ink);text-decoration:none;text-align:center}
-.gls a{box-shadow:4px 4px 0 var(--cy)}
+.gls{display:grid;gap:9px;max-width:560px}
+.gbox .gls{grid-template-columns:minmax(0,1fr)!important}
+.gls a,.gls div{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:62px;padding:8px 14px 8px 12px;border:2px solid var(--frame);color:var(--ink);text-decoration:none;text-align:left}
+.gls a{box-shadow:3px 3px 0 var(--cy)}
+.gls a::after{content:"";width:9px;height:9px;margin-right:3px;border-right:2.5px solid var(--acc);border-top:2.5px solid var(--acc);transform:rotate(45deg)}
 .gls div{background:var(--soft);border-color:var(--acc)}
-.gls svg{width:84px;height:84px}
-.gls b{display:block;font-size:17px;line-height:1.35}.gls b i{display:block;font-style:normal;font-size:12px}.gls small{display:block;margin-top:4px;font-size:12px;color:var(--sub);line-height:1.45}
-.gls em{position:absolute;left:0;top:0;padding:2px 10px;font-style:normal;font-size:11px;font-weight:700;background:var(--acc);color:#fff}`;
+.gls>*>svg{width:40px;height:40px}
+.gls b{display:block;font-size:16px;line-height:1.35}.gls b i{font-style:normal;font-size:11.5px;margin-left:2px;display:inline-block}.gls small{display:block;margin-top:1px;font-size:12px;color:var(--sub);line-height:1.4}
+.gls em{padding:3px 9px;font-style:normal;font-size:11px;font-weight:700;background:var(--acc);color:#fff;white-space:nowrap}`;
 document.head.append(css);
 const b=document.createElement('button');b.type='button';b.className='gsw';b.setAttribute('aria-label','ほかのジェネレーターに切り替える');
 b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7.500" height="7.500" rx="2"/><rect x="3" y="13.500" width="7.500" height="7.500" rx="2"/><rect x="13.500" y="13.500" width="7.500" height="7.500" rx="2"/></g><path d="M17.250 11.200c-3-2-4.500-3.600-4.500-5.500 0-1.500 1.100-2.600 2.500-2.600.9 0 1.600.5 2 1.200.4-.7 1.100-1.200 2-1.200 1.400 0 2.500 1.100 2.500 2.600 0 1.900-1.500 3.500-4.500 5.500z" fill="var(--acc)"/></svg>';
