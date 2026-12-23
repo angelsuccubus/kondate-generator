@@ -700,6 +700,8 @@ footer::before{content:"";position:absolute;left:0;right:0;top:-5px;height:5px;b
 html,body{background:var(--band)!important}
 .top{position:relative;z-index:5}
 #view{background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax 0 -100vmax);min-height:60vh}
+/* 点線の枠：iPhoneでも左右が消えないように、背景で描く */
+button.dash{border:0!important;background:linear-gradient(90deg,var(--acc) 0 30%,transparent 30% 70%,var(--acc) 70%) 0 0/9px 1px round no-repeat,linear-gradient(90deg,var(--acc) 0 30%,transparent 30% 70%,var(--acc) 70%) 0 100%/9px 1px round no-repeat,linear-gradient(180deg,var(--acc) 0 30%,transparent 30% 70%,var(--acc) 70%) 0 0/1px 9px no-repeat round,linear-gradient(180deg,var(--acc) 0 30%,transparent 30% 70%,var(--acc) 70%) 100% 0/1px 9px no-repeat round!important}
 /* ふきだしに、候補を選ぶ画面（.pk）のすき間が混ざらないように */
 .hb.pk{display:block}
 </style>
